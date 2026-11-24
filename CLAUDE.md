@@ -21,3 +21,4 @@
 - Проект Supabase: ref `nskhvtbgljesxlctgjiv`. Миграции — в `supabase/migrations/`, типы — `lib/supabase/types.ts` (генерируются `supabase gen types`).
 - Роль `admin` у первого аккаунта выставлена разовым SQL `update public.profiles set role='admin'` (это данные, не миграция). Логин и пароль админа лежат в сейфе (`AUTORASSYLKA_ADMIN_EMAIL`, `AUTORASSYLKA_ADMIN_PASSWORD`).
 - Клиент не может менять свой профиль (role/лимиты): `update` разрешён только админу, `insert/delete` — только триггеру и service_role.
+- Каждый server action и route handler обязан первой строкой вызывать `requireAccess()` (`lib/access.ts`); для админских — `requireAccess({ admin: true })`.

@@ -26,9 +26,24 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
   const { pathname } = request.nextUrl;
 
-  if (!user) {
-    return NextResponse.redirect(new URL("/login", request.url));
+  const redirectTo = (path: string) => {
+    const r = NextResponse.redirect(new URL(path, request.url));
+    response.cookies.getAll().forEach((c) => r.cookies.set(c));
+    return r;
+  };
+
+  if (pathname === "/login") {
+    if (!user) return response;
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (!profile) return response;
+    return redirectTo(profile.role === "admin" ? "/admin" : "/app");
   }
+
+  if (!user) return redirectTo("/login");
 
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     const { data: profile } = await supabase
@@ -37,7 +52,7 @@ export async function proxy(request: NextRequest) {
       .eq("id", user.id)
       .single();
     if (profile?.role !== "admin") {
-      return NextResponse.redirect(new URL("/app", request.url));
+      return redirectTo("/app");
     }
   }
 
@@ -45,5 +60,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/admin/:path*", "/no-access"],
+  matcher: ["/login", "/app/:path*", "/admin/:path*", "/no-access"],
 };
