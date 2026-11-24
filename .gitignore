@@ -44,3 +44,4 @@ next-env.d.ts
 # project
 .superpowers/
 docker/data/
+supabase/.temp/
