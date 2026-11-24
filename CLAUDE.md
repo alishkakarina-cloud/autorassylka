@@ -16,3 +16,8 @@
 - `SUPABASE_SERVICE_ROLE_KEY` — только на сервере, никогда во фронтенде и не в `NEXT_PUBLIC_*`.
 - Файлы `.env*` не коммитим (кроме `.env.example`). Любые изменения базы — через миграции в `supabase/migrations/`.
 - Для таблиц сразу включаем RLS и пишем политики.
+
+## База данных (Supabase)
+- Проект Supabase: ref `nskhvtbgljesxlctgjiv`. Миграции — в `supabase/migrations/`, типы — `lib/supabase/types.ts` (генерируются `supabase gen types`).
+- Роль `admin` у первого аккаунта выставлена разовым SQL `update public.profiles set role='admin'` (это данные, не миграция). Логин и пароль админа лежат в сейфе (`AUTORASSYLKA_ADMIN_EMAIL`, `AUTORASSYLKA_ADMIN_PASSWORD`).
+- Клиент не может менять свой профиль (role/лимиты): `update` разрешён только админу, `insert/delete` — только триггеру и service_role.
