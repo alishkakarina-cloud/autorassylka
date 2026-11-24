@@ -1,0 +1,18 @@
+# Авторассылка
+
+Сервис холодных рассылок (SaaS): кабинет на Next.js + Supabase, позже воркер на n8n.
+
+## Документы
+- Дизайн (spec): `docs/superpowers/specs/2026-11-24-autorassylka-design.md`
+- План части 1 (фундамент): `docs/superpowers/plans/2026-11-24-part1-foundation.md`
+
+## Стек
+- Next.js (App Router, TypeScript, без `src/`), Tailwind, shadcn/ui (new-york, neutral)
+- Supabase (`@supabase/supabase-js`, `@supabase/ssr`), валидация — `zod`
+- Тесты: vitest (`npm test`), сборка: `npm run build`. Алиас `@/` = корень проекта.
+
+## Правила
+- Pull-модель: n8n сам забирает задачи из Supabase, кабинет никому не отправляет вызовы.
+- `SUPABASE_SERVICE_ROLE_KEY` — только на сервере, никогда во фронтенде и не в `NEXT_PUBLIC_*`.
+- Файлы `.env*` не коммитим (кроме `.env.example`). Любые изменения базы — через миграции в `supabase/migrations/`.
+- Для таблиц сразу включаем RLS и пишем политики.
