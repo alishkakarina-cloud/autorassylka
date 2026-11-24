@@ -4,7 +4,7 @@ import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireAccess } from "@/lib/access";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { clientSchema } from "@/lib/validation/client";
+import { clientIdSchema, clientSchema } from "@/lib/validation/client";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 export type CreateResult = { ok: true; tempPassword: string } | { ok: false; error: string };
@@ -20,9 +20,10 @@ function makeTempPassword(): string {
 /** Дата без времени — доступ действует до конца этого дня (UTC). */
 function normalizeUntil(v: string | null): string | null {
   if (!v) return null;
-  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T23:59:59Z` : new Date(v).toISOString();
+  return `${v}T23:59:59Z`;
 }
 
+const BAD_ID = "Неверный клиент";
 const FIRST_ISSUE = "Проверьте поля формы";
 
 export async function createClient(input: unknown): Promise<CreateResult> {
@@ -43,13 +44,15 @@ export async function createClient(input: unknown): Promise<CreateResult> {
     return { ok: false, error: exists ? "Клиент с таким email уже есть" : "Не удалось создать клиента" };
   }
 
-  const { error: upErr } = await admin
+  const { data: updated, error: upErr } = await admin
     .from("profiles")
     .update({ ...rest, access_until: normalizeUntil(access_until) })
-    .eq("id", data.user.id);
-  if (upErr) {
+    .eq("id", data.user.id)
+    .select("id");
+  if (upErr || !updated?.length) {
     // не оставляем половину клиента без тарифа
-    await admin.auth.admin.deleteUser(data.user.id);
+    const { error: delErr } = await admin.auth.admin.deleteUser(data.user.id);
+    if (delErr) console.error("createClient: не удалось откатить пользователя", data.user.id, delErr.message);
     return { ok: false, error: "Не удалось сохранить тариф, клиент не создан" };
   }
 
@@ -59,6 +62,7 @@ export async function createClient(input: unknown): Promise<CreateResult> {
 
 export async function updateClient(id: string, input: unknown): Promise<ActionResult> {
   await requireAccess({ admin: true });
+  if (!clientIdSchema.safeParse(id).success) return { ok: false, error: BAD_ID };
   const parsed = clientSchema.omit({ email: true }).safeParse(input);
   if (!parsed.success) return { ok: false, error: FIRST_ISSUE };
   const { access_until, ...rest } = parsed.data;
@@ -67,6 +71,7 @@ export async function updateClient(id: string, input: unknown): Promise<ActionRe
     .from("profiles")
     .update({ ...rest, access_until: normalizeUntil(access_until) })
     .eq("id", id)
+    .eq("role", "client")
     .select("id");
   if (error || !data?.length) return { ok: false, error: "Не удалось сохранить" };
 
@@ -77,12 +82,14 @@ export async function updateClient(id: string, input: unknown): Promise<ActionRe
 
 export async function setBlocked(id: string, blocked: boolean): Promise<ActionResult> {
   const me = await requireAccess({ admin: true });
+  if (!clientIdSchema.safeParse(id).success) return { ok: false, error: BAD_ID };
   if (id === me.id) return { ok: false, error: "Нельзя заблокировать самого себя" };
 
   const { data, error } = await createAdminClient()
     .from("profiles")
     .update({ is_blocked: blocked })
     .eq("id", id)
+    .eq("role", "client")
     .select("id");
   if (error || !data?.length) return { ok: false, error: "Не удалось изменить статус" };
 

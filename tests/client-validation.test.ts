@@ -39,3 +39,27 @@ describe("clientSchema", () => {
     expect(clientSchema.safeParse({ ...valid, max_email_accounts: 51 }).success).toBe(false);
   });
 });
+
+import { clientIdSchema } from "@/lib/validation/client";
+
+describe("access_until строгая дата", () => {
+  it("2026-02-31 — ошибка", () => {
+    expect(clientSchema.safeParse({ ...valid, access_until: "2026-02-31" }).success).toBe(false);
+  });
+  it("полная ISO-дата-время — ошибка (нужен ГГГГ-ММ-ДД)", () => {
+    expect(clientSchema.safeParse({ ...valid, access_until: "2026-12-31T10:00:00Z" }).success).toBe(false);
+  });
+  it("2028-02-29 (високосный) проходит", () => {
+    expect(clientSchema.safeParse({ ...valid, access_until: "2028-02-29" }).success).toBe(true);
+  });
+});
+
+describe("clientIdSchema", () => {
+  it("uuid проходит", () => {
+    expect(clientIdSchema.safeParse("123e4567-e89b-42d3-a456-426614174000").success).toBe(true);
+  });
+  it("не uuid — ошибка", () => {
+    expect(clientIdSchema.safeParse("abc").success).toBe(false);
+    expect(clientIdSchema.safeParse("").success).toBe(false);
+  });
+});
