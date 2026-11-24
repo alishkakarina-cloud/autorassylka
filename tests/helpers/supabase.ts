@@ -14,19 +14,38 @@ export function adminClient(): SupabaseClient {
   });
 }
 
+export async function withRetry<T>(label: string, fn: () => Promise<T>): Promise<T> {
+  let last: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      return await Promise.race([
+        fn(),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`${label} timeout`)), 8000)),
+      ]);
+    } catch (e) {
+      last = e;
+      console.warn(`[retry] ${label} attempt ${attempt} failed`);
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+  throw last;
+}
+
 export async function createTestUser(
   role: "admin" | "client",
 ): Promise<{ id: string; client: SupabaseClient }> {
   const admin = adminClient();
   const email = `test-${randomUUID()}@example.com`;
   const password = `Pw-${randomUUID()}`;
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
+  const id = await withRetry("createUser", async () => {
+    const { data, error } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+    });
+    if (error || !data.user) throw error ?? new Error("createUser failed");
+    return data.user.id;
   });
-  if (error || !data.user) throw error ?? new Error("createUser failed");
-  const id = data.user.id;
 
   if (role === "admin") {
     const { error: e } = await admin.from("profiles").update({ role: "admin" }).eq("id", id);
@@ -36,8 +55,10 @@ export async function createTestUser(
   const client = createClient(url, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { error: signErr } = await client.auth.signInWithPassword({ email, password });
-  if (signErr) throw signErr;
+  await withRetry("signIn", async () => {
+    const { error } = await client.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+  });
   return { id, client };
 }
 
