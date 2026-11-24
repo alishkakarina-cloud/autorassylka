@@ -59,6 +59,65 @@ export type Database = {
         }
         Relationships: []
       }
+      wa_accounts: {
+        Row: {
+          connect_started_at: string
+          connected_at: string | null
+          created_at: string | null
+          daily_limit: number
+          delete_requested: boolean
+          id: string
+          instance_name: string | null
+          label: string | null
+          last_error: string | null
+          owner_id: string
+          phone: string | null
+          qr_base64: string | null
+          qr_updated_at: string | null
+          status: string
+        }
+        Insert: {
+          connect_started_at?: string
+          connected_at?: string | null
+          created_at?: string | null
+          daily_limit?: number
+          delete_requested?: boolean
+          id?: string
+          instance_name?: string | null
+          label?: string | null
+          last_error?: string | null
+          owner_id: string
+          phone?: string | null
+          qr_base64?: string | null
+          qr_updated_at?: string | null
+          status?: string
+        }
+        Update: {
+          connect_started_at?: string
+          connected_at?: string | null
+          created_at?: string | null
+          daily_limit?: number
+          delete_requested?: boolean
+          id?: string
+          instance_name?: string | null
+          label?: string | null
+          last_error?: string | null
+          owner_id?: string
+          phone?: string | null
+          qr_base64?: string | null
+          qr_updated_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wa_accounts_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -66,6 +125,7 @@ export type Database = {
     Functions: {
       has_access: { Args: never; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
+      wa_slots_left: { Args: never; Returns: number }
     }
     Enums: {
       [_ in never]: never

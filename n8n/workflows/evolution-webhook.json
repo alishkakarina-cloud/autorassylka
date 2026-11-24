@@ -1,0 +1,56 @@
+{
+  "name": "evolution-webhook",
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "Asia/Bishkek"
+  },
+  "nodes": [
+    {
+      "id": "a1b2c3d4-0002-4000-8000-000000000001",
+      "name": "Вебхук Evolution",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "a1b2c3d4-0002-4000-8000-0000000000aa",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "evolution",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Обновить wa_accounts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// evolution-webhook: события Evolution API (глобальный вебхук) -> строка wa_accounts по instance_name.\nconst SB = $env.SUPABASE_URL + '/rest/v1/wa_accounts';\nconst sbHeaders = {\n  apikey: $env.SUPABASE_SERVICE_ROLE_KEY,\n  Authorization: 'Bearer ' + $env.SUPABASE_SERVICE_ROLE_KEY,\n  'Content-Type': 'application/json',\n  Prefer: 'return=representation',\n};\nconst patch = (qs, body) =>\n  this.helpers.httpRequest({ method: 'PATCH', url: SB + qs, headers: sbHeaders, body, json: true, timeout: 20000 });\n\nconst b = $input.first().json.body || {};\nconst event = String(b.event || '').toLowerCase().replace(/_/g, '.');\nconst name = typeof b.instance === 'string' ? b.instance : b.instance?.instanceName;\nconst d = b.data || {};\nif (!name || !/^c_[0-9a-f]{32}$/.test(name)) return [{ json: { skipped: true, event } }];\nconst inst = `?select=id&instance_name=eq.${name}`;\nconst now = new Date().toISOString();\nlet updated = [];\n\nif (event === 'qrcode.updated') {\n  const qr = d.qrcode?.base64;\n  if (qr) {\n    updated = await patch(`${inst}&status=in.(pending,qr)&delete_requested=eq.false`, {\n      status: 'qr',\n      qr_base64: qr,\n      qr_updated_at: now,\n    });\n  }\n} else if (event === 'connection.update') {\n  const state = d.state;\n  if (state === 'open') {\n    const jid = String(d.wuid || b.sender || '');\n    const phone = jid.split('@')[0].split(':')[0] || null;\n    updated = await patch(`${inst}&delete_requested=eq.false`, {\n      status: 'connected',\n      phone,\n      connected_at: now,\n      qr_base64: null,\n      last_error: null,\n    });\n  } else if (state === 'close') {\n    // В фазе QR «close» приходит и при удалении инстанса — трогаем только подключённые номера\n    const reason = Number(d.statusReason);\n    updated = await patch(`${inst}&status=eq.connected`, {\n      status: reason === 403 ? 'banned' : 'disconnected',\n      last_error: reason === 401 ? 'Номер отвязан в WhatsApp' : reason === 403 ? 'WhatsApp заблокировал номер' : null,\n    });\n  }\n}\n\nreturn [{ json: { event, name, state: d.state ?? null, updated: Array.isArray(updated) ? updated.length : 0 } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Вебхук Evolution": {
+      "main": [
+        [
+          {
+            "node": "Обновить wa_accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

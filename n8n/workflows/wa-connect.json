@@ -1,0 +1,59 @@
+{
+  "name": "wa-connect",
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "Asia/Bishkek"
+  },
+  "nodes": [
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Каждые 30 секунд",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000002",
+      "name": "Очередь wa_accounts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// wa-connect: раз в 30 с разбирает очередь wa_accounts (Supabase) и говорит с Evolution API.\n// Секреты только из окружения контейнера n8n: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, EVOLUTION_URL, EVOLUTION_API_KEY.\nconst QR_TTL_MS = 5 * 60 * 1000; // QR живёт 5 минут, потом попытка считается неудачной\n\nconst SB = $env.SUPABASE_URL + '/rest/v1/wa_accounts';\nconst sbHeaders = {\n  apikey: $env.SUPABASE_SERVICE_ROLE_KEY,\n  Authorization: 'Bearer ' + $env.SUPABASE_SERVICE_ROLE_KEY,\n  'Content-Type': 'application/json',\n  Prefer: 'return=minimal',\n};\nconst EVO = $env.EVOLUTION_URL || 'http://evolution:8080';\nconst evoHeaders = { apikey: $env.EVOLUTION_API_KEY, 'Content-Type': 'application/json' };\n\nconst http = (o) => this.helpers.httpRequest({ json: true, timeout: 20000, ...o });\nconst sb = (method, qs, body) => http({ method, url: SB + qs, headers: sbHeaders, body });\nconst nowIso = () => new Date().toISOString();\nconst statusOf = (e) => e?.httpCode ? Number(e.httpCode) : (e?.response?.status ?? e?.statusCode ?? 0);\n\n// true — инстанса больше нет (удалён или не существовал)\nasync function evoDelete(name) {\n  try {\n    await http({ method: 'DELETE', url: `${EVO}/instance/delete/${encodeURIComponent(name)}`, headers: evoHeaders });\n    return true;\n  } catch (e) {\n    return statusOf(e) === 404;\n  }\n}\n\nconst log = [];\n\n// 1) Удаление по запросу клиента\nconst toDelete = await sb('GET', '?select=id,instance_name&delete_requested=eq.true');\nfor (const r of toDelete) {\n  if (r.instance_name && !(await evoDelete(r.instance_name))) {\n    log.push({ id: r.id, action: 'delete', result: 'evolution-unavailable' });\n    continue; // попробуем на следующем круге, чтобы не оставить инстанс-сироту\n  }\n  await sb('DELETE', `?id=eq.${r.id}`);\n  log.push({ id: r.id, action: 'delete', result: 'ok' });\n}\n\n// 2) Просроченные попытки: QR не отсканирован / сервер так и не создал инстанс\nconst cutoff = new Date(Date.now() - QR_TTL_MS).toISOString();\nconst expired = await sb(\n  'GET',\n  `?select=id,instance_name,status&delete_requested=eq.false&status=in.(qr,pending)&connect_started_at=lt.${cutoff}`,\n);\nfor (const r of expired) {\n  await sb('PATCH', `?id=eq.${r.id}&status=eq.${r.status}&delete_requested=eq.false`, {\n    status: 'failed',\n    last_error: r.status === 'qr' ? 'QR не отсканирован за 5 минут' : 'Сервер подключения не ответил за 5 минут',\n    qr_base64: null,\n  });\n  if (r.instance_name) await evoDelete(r.instance_name);\n  log.push({ id: r.id, action: 'expire', from: r.status });\n}\n\n// 3) Новые подключения\nconst pending = await sb('GET', '?select=id,instance_name&delete_requested=eq.false&status=eq.pending&order=created_at.asc&limit=20');\nfor (const r of pending) {\n  const name = 'c_' + r.id.replace(/-/g, '');\n  // имя записываем ДО создания: вебхук qrcode.updated может прийти раньше ответа create\n  if (r.instance_name !== name) await sb('PATCH', `?id=eq.${r.id}`, { instance_name: name });\n  if (r.instance_name) await evoDelete(r.instance_name); // повтор: старый инстанс убираем\n  try {\n    const res = await http({\n      method: 'POST',\n      url: `${EVO}/instance/create`,\n      headers: evoHeaders,\n      body: { instanceName: name, qrcode: true, integration: 'WHATSAPP-BAILEYS' },\n    });\n    const qr = res?.qrcode?.base64 || null;\n    const patch = { status: 'qr', last_error: null };\n    if (qr) Object.assign(patch, { qr_base64: qr, qr_updated_at: nowIso() });\n    await sb('PATCH', `?id=eq.${r.id}&status=in.(pending,qr)&delete_requested=eq.false`, patch);\n    log.push({ id: r.id, action: 'create', qr: !!qr });\n  } catch (e) {\n    const code = statusOf(e);\n    if (code >= 400 && code < 500) {\n      await sb('PATCH', `?id=eq.${r.id}&status=eq.pending`, {\n        status: 'failed',\n        last_error: 'Не удалось создать подключение (' + code + ')',\n      });\n    } else {\n      // Evolution недоступен — оставляем pending, попробуем на следующем круге\n      await sb('PATCH', `?id=eq.${r.id}&status=eq.pending`, { last_error: 'Сервер WhatsApp недоступен' });\n    }\n    log.push({ id: r.id, action: 'create', error: code || String(e.message).slice(0, 100) });\n  }\n}\n\n// 4) Инстансы-сироты: строку удалили мимо n8n (например, удалён клиент — каскад), а инстанс в Evolution остался\ntry {\n  const instances = await http({ method: 'GET', url: `${EVO}/instance/fetchInstances`, headers: evoHeaders });\n  const names = (instances || []).map((i) => i.name).filter((n) => /^c_[0-9a-f]{32}$/.test(n || ''));\n  if (names.length) {\n    const known = await sb('GET', `?select=instance_name&instance_name=in.(${names.join(',')})`);\n    const keep = new Set(known.map((r) => r.instance_name));\n    for (const n of names) {\n      if (!keep.has(n) && (await evoDelete(n))) log.push({ instance: n, action: 'orphan-delete' });\n    }\n  }\n} catch (e) {\n  log.push({ action: 'orphan-sweep', error: String(e.message).slice(0, 100) });\n}\n\nreturn [{ json: { processed: log.length, log } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Каждые 30 секунд": {
+      "main": [
+        [
+          {
+            "node": "Очередь wa_accounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
