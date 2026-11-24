@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 async function TariffCard() {
   const p = await requireAccess();
   const until = p.access_until
-    ? new Date(p.access_until).toLocaleDateString("ru-RU")
+    ? new Date(p.access_until).toLocaleDateString("ru-RU", { timeZone: "UTC" })
     : "без ограничения";
   const rows: [string, string | number][] = [
     ["Тариф", p.tariff_name],

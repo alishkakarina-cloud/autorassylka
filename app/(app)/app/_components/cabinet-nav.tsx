@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Home,
   Search,
@@ -31,6 +31,19 @@ const ITEMS = [
 export function CabinetNav({ name, tariff }: { name: string; tariff: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const menuBtn = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        menuBtn.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   useEffect(() => {
     setOpen(false);
@@ -92,6 +105,7 @@ export function CabinetNav({ name, tariff }: { name: string; tariff: string }) {
         <div className="flex items-center justify-between px-4 py-2">
           <p className="text-base font-semibold">Авторассылка</p>
           <button
+            ref={menuBtn}
             type="button"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
@@ -99,7 +113,7 @@ export function CabinetNav({ name, tariff }: { name: string; tariff: string }) {
             aria-label={open ? "Закрыть меню" : "Открыть меню"}
             className="flex size-11 items-center justify-center rounded-md hover:bg-muted"
           >
-            {open ? <X className="size-5" /> : <Menu className="size-5" />}
+            {open ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
           </button>
         </div>
         {open && (
