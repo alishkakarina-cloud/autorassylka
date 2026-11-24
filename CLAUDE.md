@@ -7,7 +7,7 @@
 - План части 1 (фундамент): `docs/superpowers/plans/2026-11-24-part1-foundation.md`
 
 ## Стек
-- Next.js (App Router, TypeScript, без `src/`), Tailwind, shadcn/ui (new-york, neutral)
+- Next.js (App Router, TypeScript, без `src/`), Tailwind, shadcn/ui (radix-vega, neutral)
 - Supabase (`@supabase/supabase-js`, `@supabase/ssr`), валидация — `zod`
 - Тесты: vitest (`npm test`), сборка: `npm run build`. Алиас `@/` = корень проекта.
 
