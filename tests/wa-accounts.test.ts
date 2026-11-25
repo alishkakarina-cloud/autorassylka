@@ -156,6 +156,31 @@ describe("wa_accounts RLS", () => {
     expect(count).toBe(1);
   });
 
+  it("лимит занят: строку failed всё равно можно удалить (путь removeWaAccount)", async () => {
+    await clearRows(a.id);
+    const admin = adminClient();
+    const { data: rows, error } = await withRetry("insert", async () =>
+      admin
+        .from("wa_accounts")
+        .insert([
+          { owner_id: a.id, label: "ok", status: "connected" },
+          { owner_id: a.id, label: "bad", status: "failed" },
+        ])
+        .select("id, status"),
+    );
+    expect(error).toBeNull();
+    const failed = rows!.find((r) => r.status === "failed")!;
+    const res = await withRetry("remove", async () =>
+      admin
+        .from("wa_accounts")
+        .update({ status: "disconnected", delete_requested: true })
+        .eq("id", failed.id)
+        .select("id"),
+    );
+    expect(res.error).toBeNull();
+    expect(res.data).toHaveLength(1);
+  });
+
   it("клиент с истёкшим доступом не может вставить строку", async () => {
     const res = await insertRow(expired);
     expect(res.error).not.toBeNull();
