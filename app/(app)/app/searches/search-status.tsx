@@ -12,6 +12,7 @@ import {
   SOURCE_LABELS,
   describeFilters,
   isActive,
+  searchErrorText,
   searchHint,
   searchStatusLabel,
   type SearchRow,
@@ -53,8 +54,12 @@ function useSearchRows(
   useEffect(() => {
     if (!busy) return;
     const t = setInterval(async () => {
-      const data = await load(supabase);
-      if (data) setRows(data);
+      try {
+        const data = await load(supabase);
+        if (data) setRows(data);
+      } catch {
+        // сеть моргнула — попробуем в следующий раз
+      }
     }, POLL_MS);
     return () => clearInterval(t);
   }, [busy, supabase, load]);
@@ -213,7 +218,7 @@ export function SearchDetail({ initialRow }: { initialRow: SearchRow }) {
       {r.note && <p className="text-sm text-muted-foreground">{r.note}</p>}
       {r.error && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
-          Не удалось завершить поиск. Попробуйте повторить позже. Подробности: {r.error}
+          {searchErrorText(r.error)}
         </p>
       )}
       <div className="flex flex-wrap gap-2">

@@ -10,6 +10,7 @@ import type { Json } from "@/lib/supabase/types";
 export type SearchActionResult = { ok: true; id: string } | { ok: false; error: string };
 
 const NOT_FOUND = "Поиск не найден";
+const LOAD_FAILED = "Не удалось загрузить поиск. Попробуйте ещё раз";
 
 async function insertSearch(ownerId: string, input: SearchInput): Promise<SearchActionResult> {
   const supabase = await createServerClient();
@@ -27,7 +28,13 @@ async function insertSearch(ownerId: string, input: SearchInput): Promise<Search
     })
     .select("id")
     .single();
-  if (error || !data) return { ok: false, error: "Не удалось создать поиск. Попробуйте ещё раз" };
+  if (error || !data) {
+    if (error?.code === "P0001" || error?.message?.includes("Слишком много активных поисков")) {
+      return { ok: false, error: "У вас уже 3 активных поиска. Дождитесь завершения или отмените один." };
+    }
+    console.error("createSearch insert failed", error?.code, error?.message);
+    return { ok: false, error: "Не удалось создать поиск. Попробуйте ещё раз" };
+  }
   revalidatePath("/app/searches");
   return { ok: true, id: data.id };
 }
@@ -41,7 +48,11 @@ export async function createSearch(input: unknown): Promise<SearchActionResult> 
 
 async function findOwn(id: string, ownerId: string) {
   const supabase = await createServerClient();
-  const { data } = await supabase.from("searches").select("*").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("searches").select("*").eq("id", id).maybeSingle();
+  if (error) {
+    console.error("searches findOwn failed", error.code, error.message);
+    return "error" as const;
+  }
   return data && data.owner_id === ownerId ? data : null;
 }
 
@@ -49,6 +60,7 @@ export async function cancelSearch(id: string): Promise<SearchActionResult> {
   const me = await requireAccess();
   if (!idSchema.safeParse(id).success) return { ok: false, error: NOT_FOUND };
   const row = await findOwn(id, me.id);
+  if (row === "error") return { ok: false, error: LOAD_FAILED };
   if (!row) return { ok: false, error: NOT_FOUND };
   if (row.status !== "queued" && row.status !== "running") {
     return { ok: false, error: "Отменить можно только поиск в очереди или в процессе" };
@@ -84,6 +96,7 @@ export async function repeatSearch(id: string): Promise<SearchActionResult> {
   const me = await requireAccess();
   if (!idSchema.safeParse(id).success) return { ok: false, error: NOT_FOUND };
   const row = await findOwn(id, me.id);
+  if (row === "error") return { ok: false, error: LOAD_FAILED };
   if (!row) return { ok: false, error: NOT_FOUND };
   const parsed = searchSchema.safeParse({
     niche: row.niche,

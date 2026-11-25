@@ -71,3 +71,11 @@ export function describeFilters(f: unknown): string[] {
   }
   return out;
 }
+
+const SAFE_ERROR_PREFIXES = ["2ГИС: ", "Google Карты: ", "Доступ клиента закончился", "Сбор прерван"];
+
+/** Текст ошибки для клиента: свои русские сообщения показываем как есть, остальное — общая фраза. */
+export function searchErrorText(error: string | null): string {
+  if (error && SAFE_ERROR_PREFIXES.some((p) => error.startsWith(p))) return error;
+  return "Сбор не удался. Попробуйте повторить позже.";
+}
