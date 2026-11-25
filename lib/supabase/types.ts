@@ -95,7 +95,7 @@ export type Database = {
       leads: {
         Row: {
           business_id: string
-          created_at: string | null
+          created_at: string
           id: string
           notes: string | null
           owner_id: string
@@ -104,7 +104,7 @@ export type Database = {
         }
         Insert: {
           business_id: string
-          created_at?: string | null
+          created_at?: string
           id?: string
           notes?: string | null
           owner_id: string
@@ -113,7 +113,7 @@ export type Database = {
         }
         Update: {
           business_id?: string
-          created_at?: string | null
+          created_at?: string
           id?: string
           notes?: string | null
           owner_id?: string
@@ -233,7 +233,7 @@ export type Database = {
           city: string
           claimed_at: string | null
           country: string
-          created_at: string | null
+          created_at: string
           error: string | null
           filters: Json
           finished_at: string | null
@@ -253,7 +253,7 @@ export type Database = {
           city: string
           claimed_at?: string | null
           country: string
-          created_at?: string | null
+          created_at?: string
           error?: string | null
           filters?: Json
           finished_at?: string | null
@@ -273,7 +273,7 @@ export type Database = {
           city?: string
           claimed_at?: string | null
           country?: string
-          created_at?: string | null
+          created_at?: string
           error?: string | null
           filters?: Json
           finished_at?: string | null

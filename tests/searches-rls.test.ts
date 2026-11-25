@@ -129,6 +129,34 @@ describe("searches / leads / businesses RLS", () => {
     }
   });
 
+  it("filters: не объект или больше 4 КБ отклоняется", async () => {
+    const r1 = await withRetry("f1", async () => a.client.from("searches").insert(baseSearch(a.id, { filters: [] })));
+    expect(r1.error).not.toBeNull();
+    const big = { x: "я".repeat(10000) };
+    const r2 = await withRetry("f2", async () => a.client.from("searches").insert(baseSearch(a.id, { filters: big })));
+    expect(r2.error).not.toBeNull();
+    const r3 = await withRetry("f3", async () => a.client.from("searches").insert(baseSearch(a.id, { filters: { min_rating: 4 } })));
+    expect(r3.error).toBeNull();
+  });
+
+  it("не больше 3 активных поисков на пользователя", async () => {
+    const c = await createTestUser("client");
+    try {
+      for (let i = 0; i < 3; i++) {
+        const r = await withRetry("cap" + i, async () => c.client.from("searches").insert(baseSearch(c.id)));
+        expect(r.error).toBeNull();
+      }
+      const r4 = await withRetry("cap4", async () => c.client.from("searches").insert(baseSearch(c.id)));
+      expect(r4.error).not.toBeNull();
+      expect(r4.error?.message).toContain("Слишком много активных поисков");
+      await adminClient().from("searches").update({ status: "done" }).eq("owner_id", c.id).limit(1);
+      const { data } = await adminClient().from("searches").select("id").eq("owner_id", c.id).eq("status", "done");
+      expect(data?.length).toBeGreaterThan(0);
+    } finally {
+      await deleteTestUser(c.id);
+    }
+  });
+
   it("клиент с истёкшим доступом не может вставить поиск", async () => {
     const r = await withRetry("exp", async () => expired.client.from("searches").insert(baseSearch(expired.id)));
     expect(r.error).not.toBeNull();
