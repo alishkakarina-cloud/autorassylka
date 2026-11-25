@@ -122,8 +122,8 @@ export function classifyByid(status: number, body: string, domain?: string): Byi
   }
 }
 
-/** Счётчик пропущенных карточек: подряд ≥ max неудач — выдача не разбирается. */
-export function createSkipTracker(max = 5) {
+/** Счётчик пропущенных карточек: подряд ≥ max неудач — выдача не разбирается (общий для источников). */
+export function createSkipTracker(max = 5, message = '2ГИС: не удалось разобрать выдачу') {
   let streak = 0;
   let skipped = 0;
   return {
@@ -133,7 +133,7 @@ export function createSkipTracker(max = 5) {
     fail() {
       skipped++;
       streak++;
-      if (streak >= max) throw new Error('2ГИС: не удалось разобрать выдачу');
+      if (streak >= max) throw new Error(message);
     },
     get skipped() {
       return skipped;

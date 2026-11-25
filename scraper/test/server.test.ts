@@ -24,3 +24,24 @@ describe('POST /debug/dgis validation', () => {
     expect(r.json().error).toBe('2ГИС: город не найден');
   });
 });
+
+describe('POST /debug/google validation', () => {
+  const app = buildServer();
+  const post = (payload: object) => app.inject({ method: 'POST', url: '/debug/google', payload });
+
+  it.each([{ limit: 'abc' }, { limit: 0 }, { limit: 201 }, { limit: 2.5 }, { limit: -3 }])(
+    'rejects bad limit %o with 400',
+    async (extra) => {
+      const r = await post({ niche: 'стоматология', city: 'Алматы', country: 'KZ', ...extra });
+      expect(r.statusCode).toBe(400);
+    },
+  );
+
+  it('rejects missing niche/city and non-ISO2 country with 400', async () => {
+    expect((await post({ city: 'Алматы', country: 'KZ' })).statusCode).toBe(400);
+    expect((await post({ niche: 'x', city: '  ', country: 'KZ' })).statusCode).toBe(400);
+    expect((await post({ niche: 'x', city: 'Алматы', country: 'kz' })).statusCode).toBe(400);
+    expect((await post({ niche: 'x', city: 'Алматы', country: 'KAZ' })).statusCode).toBe(400);
+    expect((await post({ niche: 1, city: 'Алматы', country: 'KZ' })).statusCode).toBe(400);
+  });
+});
