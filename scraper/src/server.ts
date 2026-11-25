@@ -3,6 +3,8 @@ import { searchDgis } from './sources/dgis';
 import { searchGoogle } from './sources/google';
 import { enrichFromWebsite } from './enrich/website';
 import { createInstagramClient } from './enrich/instagram';
+import { runSearch } from './runner';
+import { loadSearch } from './db';
 
 interface DgisBody {
   niche?: string;
@@ -20,6 +22,8 @@ interface GoogleBody {
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 const isLimit = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 200;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function buildServer() {
   const app = Fastify({ logger: true });
@@ -79,6 +83,18 @@ export function buildServer() {
       website: website !== undefined ? await enrichFromWebsite(website as string) : null,
       instagram: instagram !== undefined ? await createInstagramClient().enrich(instagram as string) : null,
     };
+  });
+
+  // Задание от n8n: выполнить поиск, который n8n уже перевёл в running. Ответ — по окончании сбора.
+  app.post<{ Body: { searchId?: unknown } }>('/jobs/search', async (req, reply) => {
+    const searchId = req.body?.searchId;
+    if (typeof searchId !== 'string' || !UUID.test(searchId)) {
+      return reply.code(400).send({ error: 'searchId — uuid' });
+    }
+    const search = await loadSearch(searchId);
+    if (!search) return reply.code(404).send({ error: 'поиск не найден' });
+    if (search.status !== 'running') return reply.code(409).send({ error: `статус поиска: ${search.status}` });
+    return runSearch(searchId);
   });
   return app;
 }

@@ -40,6 +40,11 @@ function mergeTwo(a: Place, b: Place): Place {
 }
 
 export function mergePlaces(places: Place[]): Place[] {
+  return mergePlacesIndexed(places).places;
+}
+
+/** То же, что mergePlaces, плюс groupOf[i] — индекс итогового места для входного places[i]. */
+export function mergePlacesIndexed(places: Place[]): { places: Place[]; groupOf: number[] } {
   const parent = places.map((_, i) => i);
   const find = (i: number): number => {
     while (parent[i] !== i) {
@@ -77,5 +82,6 @@ export function mergePlaces(places: Place[]): Place[] {
       order.push(r);
     } else groups.set(r, mergeTwo(cur, p));
   });
-  return order.map((r) => groups.get(r)!);
+  const pos = new Map(order.map((r, k) => [r, k]));
+  return { places: order.map((r) => groups.get(r)!), groupOf: places.map((_, i) => pos.get(find(i))!) };
 }

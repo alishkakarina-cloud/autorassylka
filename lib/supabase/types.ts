@@ -200,6 +200,7 @@ export type Database = {
         Row: {
           business_ids: string[]
           city_norm: string | null
+          collect_limit: number
           country: string | null
           id: string
           niche_norm: string | null
@@ -209,6 +210,7 @@ export type Database = {
         Insert: {
           business_ids: string[]
           city_norm?: string | null
+          collect_limit?: number
           country?: string | null
           id?: string
           niche_norm?: string | null
@@ -218,6 +220,7 @@ export type Database = {
         Update: {
           business_ids?: string[]
           city_norm?: string | null
+          collect_limit?: number
           country?: string | null
           id?: string
           niche_norm?: string | null
