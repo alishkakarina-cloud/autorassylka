@@ -413,7 +413,7 @@ describe.skipIf(!hasEnv)('POST /jobs/search', () => {
     expect((await post({ searchId: id })).statusCode).toBe(409);
   });
 
-  it('second concurrent request for the same search → 409', async () => {
+  it('202 at once, search finishes in background, duplicate → 409', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     let started!: () => void;
@@ -426,12 +426,13 @@ describe.skipIf(!hasEnv)('POST /jobs/search', () => {
     const app2 = buildServer({ runDeps: { sources: { google: slow }, enrichWebsite: noWebsite } });
     const owner = await client();
     const id = await search(owner, { niche: niche('дубль'), sources: ['google'] });
-    const first = app2.inject({ method: 'POST', url: '/jobs/search', payload: { searchId: id } });
+    const first = await app2.inject({ method: 'POST', url: '/jobs/search', payload: { searchId: id } });
+    expect(first.statusCode).toBe(202);
+    expect(first.json()).toEqual({ accepted: true });
     await startedP;
     const second = await app2.inject({ method: 'POST', url: '/jobs/search', payload: { searchId: id.toUpperCase() } });
     expect(second.statusCode).toBe(409);
     release();
-    const r1 = await first;
-    expect(r1.statusCode).toBe(200);
+    await expect.poll(async () => (await row(id)).status, { timeout: 15000 }).toBe('done');
   });
 });

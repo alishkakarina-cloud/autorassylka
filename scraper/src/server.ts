@@ -88,7 +88,8 @@ export function buildServer(opts: { runDeps?: RunDeps } = {}) {
     };
   });
 
-  // Задание от n8n: выполнить поиск, который n8n уже перевёл в running. Ответ — по окончании сбора.
+  // Задание от n8n: запустить поиск, который n8n уже перевёл в running. Отвечаем сразу (202),
+  // сбор идёт в фоне и сам пишет итог в searches (долгий запрос n8n не выдержал бы).
   app.post<{ Body: { searchId?: unknown } }>('/jobs/search', async (req, reply) => {
     const raw = req.body?.searchId;
     if (typeof raw !== 'string' || !UUID.test(raw)) {
@@ -98,13 +99,18 @@ export function buildServer(opts: { runDeps?: RunDeps } = {}) {
     // Отметка ставится до первого await, чтобы два одновременных запроса не прошли оба.
     if (runningSearches.has(searchId)) return reply.code(409).send({ error: 'поиск уже выполняется' });
     runningSearches.add(searchId);
+    let started = false;
     try {
       const search = await loadSearch(searchId);
       if (!search) return reply.code(404).send({ error: 'поиск не найден' });
       if (search.status !== 'running') return reply.code(409).send({ error: `статус поиска: ${search.status}` });
-      return await runSearch(searchId, opts.runDeps);
+      started = true;
+      runSearch(searchId, opts.runDeps)
+        .catch((e) => console.error('runSearch failed', searchId, e))
+        .finally(() => runningSearches.delete(searchId));
+      return reply.code(202).send({ accepted: true });
     } finally {
-      runningSearches.delete(searchId);
+      if (!started) runningSearches.delete(searchId);
     }
   });
   return app;
