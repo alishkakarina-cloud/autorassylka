@@ -1,0 +1,59 @@
+{
+  "name": "search-runner",
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "Asia/Bishkek"
+  },
+  "nodes": [
+    {
+      "id": "a1b2c3d4-0003-4000-8000-000000000001",
+      "name": "Каждые 30 секунд",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0003-4000-8000-000000000002",
+      "name": "Очередь searches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// search-runner: раз в 30 с запускает сбор базы (таблица searches) через сборщик.\n// Секреты только из окружения контейнера n8n: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.\n// Сборщик: POST http://scraper:8090/jobs/search {searchId}; одновременно идёт не больше одного поиска.\nconst STUCK_MS = 60 * 60 * 1000;       // поиск дольше 60 минут считается зависшим\nconst SCRAPER_TIMEOUT_MS = 55 * 60 * 1000; // ответ сборщика ждём до 55 минут\nconst SCRAPER = $env.SCRAPER_URL || 'http://scraper:8090';\nconst SB = $env.SUPABASE_URL + '/rest/v1';\nconst sbHeaders = {\n  apikey: $env.SUPABASE_SERVICE_ROLE_KEY,\n  Authorization: 'Bearer ' + $env.SUPABASE_SERVICE_ROLE_KEY,\n  'Content-Type': 'application/json',\n  Prefer: 'return=minimal',\n};\nconst http = (o) => this.helpers.httpRequest({ json: true, timeout: 20000, ...o });\nconst sb = (method, path, body) => http({ method, url: SB + path, headers: sbHeaders, body });\nconst sbClaim = (path, body) =>\n  http({ method: 'PATCH', url: SB + path, headers: { ...sbHeaders, Prefer: 'return=representation' }, body });\nconst nowIso = () => new Date().toISOString();\nconst statusOf = (e) => (e?.httpCode ? Number(e.httpCode) : (e?.response?.status ?? e?.statusCode ?? 0));\nconst DOWN = 'Сбор прерван: сборщик недоступен';\n\n// То же правило, что lib/access.ts accessState: заблокирован — нет; админ — да; срок вышел — нет.\nfunction hasAccess(p, now) {\n  if (!p) return false;\n  if (p.is_blocked) return false;\n  if (p.role === 'admin') return true;\n  if (p.access_until && new Date(p.access_until).getTime() < now.getTime()) return false;\n  return true;\n}\n\nconst log = [];\n\n// 1) Зависшие: running дольше 60 минут -> failed\nconst stuckBefore = new Date(Date.now() - STUCK_MS).toISOString();\nconst stuck = await sbClaim(`/searches?select=id&status=eq.running&started_at=lt.${stuckBefore}`, {\n  status: 'failed',\n  error: 'Сбор прерван: сборщик перезапускался',\n  finished_at: nowIso(),\n});\nfor (const r of stuck || []) log.push({ id: r.id, action: 'stuck-failed' });\n\n// 2) Уже идёт поиск — выходим (не больше одного одновременно)\nconst running = await sb('GET', '/searches?select=id&status=eq.running&limit=1');\nif (running.length > 0) return [{ json: { processed: log.length, log, skipped: 'busy' } }];\n\n// 3) Атомарно забираем самый старый queued\nconst queued = await sb('GET', '/searches?select=id&status=eq.queued&order=created_at.asc&limit=1');\nif (queued.length === 0) return [{ json: { processed: log.length, log, skipped: 'empty' } }];\nconst claimed = await sbClaim(`/searches?id=eq.${queued[0].id}&status=eq.queued`, {\n  status: 'running',\n  started_at: nowIso(),\n});\nif (!Array.isArray(claimed) || claimed.length === 0) {\n  return [{ json: { processed: log.length, log, skipped: 'lost-claim' } }];\n}\nconst search = claimed[0];\n\n// 4) Доступ владельца\nconst profiles = await sb('GET', `/profiles?select=role,is_blocked,access_until&id=eq.${search.owner_id}`);\nif (!hasAccess(profiles[0], new Date())) {\n  await sb('PATCH', `/searches?id=eq.${search.id}&status=eq.running`, {\n    status: 'failed',\n    error: 'Доступ клиента закончился',\n    finished_at: nowIso(),\n  });\n  log.push({ id: search.id, action: 'no-access' });\n  return [{ json: { processed: log.length, log } }];\n}\n\n// 5) Запуск сбора (может идти 30-40 минут)\ntry {\n  const res = await this.helpers.httpRequest({\n    method: 'POST',\n    url: `${SCRAPER}/jobs/search`,\n    headers: { 'Content-Type': 'application/json' },\n    body: { searchId: search.id },\n    json: true,\n    timeout: SCRAPER_TIMEOUT_MS,\n  });\n  const status = ['done', 'failed', 'cancelled'].includes(res?.status) ? res.status : 'failed';\n  await sb('PATCH', `/searches?id=eq.${search.id}&status=eq.running`, {\n    status,\n    found_count: Number(res?.found) || 0,\n    added_count: Number(res?.added) || 0,\n    note: res?.note ?? null,\n    error: res?.error ?? (status === 'failed' && !res?.status ? 'Сбор завершился с неожиданным ответом' : null),\n    finished_at: nowIso(),\n  });\n  log.push({ id: search.id, action: 'finished', status });\n} catch (e) {\n  const code = statusOf(e);\n  if (code === 409) {\n    // кто-то другой уже обработал эту строку — оставляем как есть\n    log.push({ id: search.id, action: 'scraper-409' });\n  } else {\n    await sb('PATCH', `/searches?id=eq.${search.id}&status=eq.running`, {\n      status: 'failed',\n      error: DOWN,\n      finished_at: nowIso(),\n    });\n    log.push({ id: search.id, action: 'scraper-error', code: code || String(e.message).slice(0, 100) });\n  }\n}\n\nreturn [{ json: { processed: log.length, log } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Каждые 30 секунд": {
+      "main": [
+        [
+          {
+            "node": "Очередь searches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
