@@ -45,3 +45,18 @@ describe('POST /debug/google validation', () => {
     expect((await post({ niche: 1, city: 'Алматы', country: 'KZ' })).statusCode).toBe(400);
   });
 });
+
+describe('POST /debug/enrich validation', () => {
+  const app = buildServer();
+  const post = (payload: object) => app.inject({ method: 'POST', url: '/debug/enrich', payload });
+  it('400 on empty body, bad website, bad instagram', async () => {
+    expect((await post({})).statusCode).toBe(400);
+    expect((await post({ website: 123 })).statusCode).toBe(400);
+    expect((await post({ instagram: 'a b/c' })).statusCode).toBe(400);
+  });
+  it('private website gives nulls, instagram without session gives null', async () => {
+    const r = await post({ website: 'http://127.0.0.1/', instagram: 'coffee' });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ website: { email: null, instagram: null }, instagram: null });
+  });
+});

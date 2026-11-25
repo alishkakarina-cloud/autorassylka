@@ -1,6 +1,8 @@
 import Fastify from 'fastify';
 import { searchDgis } from './sources/dgis';
 import { searchGoogle } from './sources/google';
+import { enrichFromWebsite } from './enrich/website';
+import { createInstagramClient } from './enrich/instagram';
 
 interface DgisBody {
   niche?: string;
@@ -59,6 +61,24 @@ export function buildServer() {
       const msg = e instanceof Error ? e.message : String(e);
       return reply.code(msg.startsWith('Google Карты') ? 422 : 500).send({ error: msg });
     }
+  });
+
+  // Отладка и smoke: обогащение с сайта и из Instagram (без IG_SESSIONID Instagram не вызывается).
+  app.post<{ Body: { website?: unknown; instagram?: unknown } }>('/debug/enrich', async (req, reply) => {
+    const { website, instagram } = req.body ?? {};
+    if (website === undefined && instagram === undefined) {
+      return reply.code(400).send({ error: 'нужен website или instagram' });
+    }
+    if (website !== undefined && (!isText(website) || website.length > 2000)) {
+      return reply.code(400).send({ error: 'website — непустая строка (URL)' });
+    }
+    if (instagram !== undefined && (!isText(instagram) || !/^[A-Za-z0-9._]{1,30}$/.test(instagram))) {
+      return reply.code(400).send({ error: 'instagram — имя аккаунта (буквы, цифры, точка, подчёркивание)' });
+    }
+    return {
+      website: website !== undefined ? await enrichFromWebsite(website as string) : null,
+      instagram: instagram !== undefined ? await createInstagramClient().enrich(instagram as string) : null,
+    };
   });
   return app;
 }
