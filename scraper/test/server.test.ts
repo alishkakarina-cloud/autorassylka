@@ -55,7 +55,11 @@ describe('POST /debug/enrich validation', () => {
     expect((await post({ instagram: 'a b/c' })).statusCode).toBe(400);
   });
   it('private website gives nulls, instagram without session gives null', async () => {
+    const prev = process.env.IG_SESSIONID;
+    process.env.IG_SESSIONID = '';
     const r = await post({ website: 'http://127.0.0.1/', instagram: 'coffee' });
+    if (prev === undefined) delete process.env.IG_SESSIONID;
+    else process.env.IG_SESSIONID = prev;
     expect(r.statusCode).toBe(200);
     expect(r.json()).toEqual({ website: { email: null, instagram: null }, instagram: null });
   });
