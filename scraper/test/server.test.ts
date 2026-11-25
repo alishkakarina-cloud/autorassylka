@@ -1,0 +1,26 @@
+import { describe, it, expect } from 'vitest';
+import { buildServer } from '../src/server';
+
+describe('POST /debug/dgis validation', () => {
+  const app = buildServer();
+  const post = (payload: object) => app.inject({ method: 'POST', url: '/debug/dgis', payload });
+
+  it.each([{ limit: 'abc' }, { limit: 0 }, { limit: 201 }, { limit: 2.5 }, { limit: -3 }])(
+    'rejects bad limit %o with 400',
+    async (extra) => {
+      const r = await post({ niche: 'кофейня', city: 'Бишкек', country: 'KG', ...extra });
+      expect(r.statusCode).toBe(400);
+    },
+  );
+
+  it('rejects missing niche and bad country with 400', async () => {
+    expect((await post({ city: 'Бишкек', country: 'KG' })).statusCode).toBe(400);
+    expect((await post({ niche: 'x', city: 'Бишкек', country: 'RU' })).statusCode).toBe(400);
+  });
+
+  it('unknown city → 422 without launching a browser', async () => {
+    const r = await post({ niche: 'кофейня', city: 'Талас', country: 'KG', limit: 5 });
+    expect(r.statusCode).toBe(422);
+    expect(r.json().error).toBe('2ГИС: город не найден');
+  });
+});

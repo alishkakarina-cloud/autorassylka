@@ -97,3 +97,46 @@ export function parseDgisItems(json: unknown, domain?: string): RawPlace[] {
   if (recognised === 0) throw new Error('2ГИС: не удалось разобрать выдачу');
   return out;
 }
+
+export type ByidOutcome = { kind: 'ok'; places: RawPlace[] } | { kind: 'skip' } | { kind: 'blocked' };
+
+const CAPTCHA_RE = /captcha|капч|are you a robot|подтвердите, что вы не робот/i;
+
+/** Ответ /3.0/items/byid на клик по карточке: годен / пропустить карточку / блокировка. */
+export function classifyByid(status: number, body: string, domain?: string): ByidOutcome {
+  if (status === 403 || status === 429) return { kind: 'blocked' };
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    return CAPTCHA_RE.test(body) ? { kind: 'blocked' } : { kind: 'skip' };
+  }
+  const hasItems = isObj(json) && isObj(json.result) && Array.isArray(json.result.items);
+  if (!hasItems && CAPTCHA_RE.test(body)) return { kind: 'blocked' };
+  if (status !== 200) return { kind: 'skip' };
+  try {
+    const places = parseDgisItems(json, domain);
+    return places.length ? { kind: 'ok', places } : { kind: 'skip' };
+  } catch {
+    return { kind: 'skip' };
+  }
+}
+
+/** Счётчик пропущенных карточек: подряд ≥ max неудач — выдача не разбирается. */
+export function createSkipTracker(max = 5) {
+  let streak = 0;
+  let skipped = 0;
+  return {
+    ok() {
+      streak = 0;
+    },
+    fail() {
+      skipped++;
+      streak++;
+      if (streak >= max) throw new Error('2ГИС: не удалось разобрать выдачу');
+    },
+    get skipped() {
+      return skipped;
+    },
+  };
+}

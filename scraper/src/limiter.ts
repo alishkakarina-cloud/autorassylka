@@ -18,3 +18,6 @@ export function createLimiter(max: number) {
       next();
     });
 }
+
+/** Общий лимит одновременных браузерных сессий (debug-эндпоинты и раннер). */
+export const browserLimiter = createLimiter(2);

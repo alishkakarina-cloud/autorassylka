@@ -5,7 +5,7 @@ interface DgisBody {
   niche?: string;
   city?: string;
   country?: 'KG' | 'KZ';
-  limit?: number;
+  limit?: unknown;
 }
 
 export function buildServer() {
@@ -18,12 +18,15 @@ export function buildServer() {
     if (!niche || !city || (country !== 'KG' && country !== 'KZ')) {
       return reply.code(400).send({ error: 'niche, city, country (KG|KZ) обязательны' });
     }
+    if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 200) {
+      return reply.code(400).send({ error: 'limit — целое число от 1 до 200' });
+    }
     try {
       return await searchDgis({
         niche,
         city,
         country,
-        limit: Math.max(1, Math.min(Number(limit) || 20, 200)),
+        limit,
         shouldStop: async () => false,
       });
     } catch (e) {

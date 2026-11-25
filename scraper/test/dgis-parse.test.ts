@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { parseDgisItems } from '../src/sources/dgis-parse';
+import { parseDgisItems, classifyByid, createSkipTracker } from '../src/sources/dgis-parse';
 import { resolveDgisCity } from '../src/sources/dgis';
 
 const fixture = JSON.parse(
@@ -79,5 +79,37 @@ describe('resolveDgisCity', () => {
   });
   it('throws for unknown city', () => {
     expect(() => resolveDgisCity('Талас')).toThrow('2ГИС: город не найден');
+  });
+});
+
+describe('classifyByid', () => {
+  const one = JSON.stringify({ result: { items: [fixture.result.items[0]] } });
+  it('ok for a normal card', () => {
+    const r = classifyByid(200, one);
+    expect(r.kind).toBe('ok');
+    if (r.kind === 'ok') expect(r.places).toHaveLength(1);
+  });
+  it('blocked for 403/429 and captcha bodies', () => {
+    expect(classifyByid(403, '').kind).toBe('blocked');
+    expect(classifyByid(429, '{}').kind).toBe('blocked');
+    expect(classifyByid(200, '<html><body>Подтвердите, что вы не робот — captcha</body></html>').kind).toBe('blocked');
+    expect(classifyByid(200, '{"error":"captcha required"}').kind).toBe('blocked');
+  });
+  it('skip for broken or empty bodies', () => {
+    expect(classifyByid(200, 'not json').kind).toBe('skip');
+    expect(classifyByid(500, '{"meta":{"code":500}}').kind).toBe('skip');
+    expect(classifyByid(200, '{"result":{"items":[{"foo":1}]}}').kind).toBe('skip');
+    expect(classifyByid(200, '{"result":{"items":[]}}').kind).toBe('skip');
+  });
+});
+
+describe('createSkipTracker', () => {
+  it('throws after 5 consecutive failures, ok() resets the streak', () => {
+    const t = createSkipTracker(5);
+    for (let i = 0; i < 4; i++) t.fail();
+    t.ok();
+    for (let i = 0; i < 4; i++) t.fail();
+    expect(t.skipped).toBe(8);
+    expect(() => t.fail()).toThrow('2ГИС: не удалось разобрать выдачу');
   });
 });

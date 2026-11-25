@@ -1,6 +1,7 @@
 import { chromium, type Page, type Response } from 'playwright';
 import type { RawPlace } from '../types';
-import { parseDgisItems } from './dgis-parse';
+import { browserLimiter } from '../limiter';
+import { classifyByid, createSkipTracker } from './dgis-parse';
 
 // v1: только известные города. Поиск города через строку поиска сайта — не реализован.
 const CITY_SLUGS: Record<string, string> = {
@@ -58,11 +59,15 @@ async function firmLinks(page: Page, slug: string): Promise<string[]> {
 
 export async function searchDgis(opts: DgisSearchOpts): Promise<RawPlace[]> {
   const slug = resolveDgisCity(opts.city);
+  // Вся браузерная сессия (запуск → закрытие) — под общим лимитом.
+  return browserLimiter(() => runSession(opts, slug));
+}
+
+async function runSession(opts: DgisSearchOpts, slug: string): Promise<RawPlace[]> {
   const domain = opts.country === 'KZ' ? '2gis.kz' : '2gis.kg';
   const found = new Map<string, RawPlace>();
+  const skips = createSkipTracker(5);
   let blocked = false;
-  let parseError: Error | null = null;
-  const pending = new Set<Promise<unknown>>();
 
   const browser = await chromium.launch({ headless: true });
   try {
@@ -74,25 +79,15 @@ export async function searchDgis(opts: DgisSearchOpts): Promise<RawPlace[]> {
       userAgent: `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`,
     });
     const page = await ctx.newPage();
-    page.on('response', async (r) => {
+    page.on('response', (r) => {
       // 403/429 от самого сайта или каталожного API — признак блокировки.
       if ((r.status() === 403 || r.status() === 429) && /^https:\/\/(2gis\.[a-z]+|catalog\.api\.2gis\.[a-z]+)\//.test(r.url())) {
         blocked = true;
-        return;
-      }
-      if (!isByid(r) || !r.ok()) return;
-      const job = r.json();
-      pending.add(job);
-      try {
-        const json = await job;
-        opts.onRaw?.(json);
-        for (const p of parseDgisItems(json, domain)) if (!found.has(p.sourceId)) found.set(p.sourceId, p);
-      } catch (e) {
-        if (e instanceof Error && e.message.startsWith('2ГИС')) parseError = e;
-      } finally {
-        pending.delete(job);
       }
     });
+    const assertNotBlocked = async () => {
+      if (blocked || (await looksBlocked(page))) throw new Error(BLOCKED_MSG);
+    };
 
     const url = `https://${domain}/${slug}/search/${encodeURIComponent(opts.niche)}`;
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
@@ -103,25 +98,42 @@ export async function searchDgis(opts: DgisSearchOpts): Promise<RawPlace[]> {
       .waitForSelector(`a[href^="/${slug}/firm/"]`, { timeout: 20_000 })
       .then(() => true)
       .catch(() => false);
-    if (blocked || (await looksBlocked(page))) throw new Error(BLOCKED_MSG);
+    await assertNotBlocked();
     if (!hasList) return [];
 
+    /** Клик по карточке → ответ items/byid (одна повторная попытка). */
+    const openCard = async (id: string): Promise<Response | null> => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const link = page.locator(`a[href^="/${slug}/firm/${id}"]`).first();
+        const resp = page.waitForResponse(isByid, { timeout: 10_000 }).catch(() => null);
+        await link.scrollIntoViewIfNeeded().catch(() => {});
+        await link.click({ timeout: 5_000 }).catch(() => {});
+        const got = await resp;
+        if (got) return got;
+        await assertNotBlocked();
+      }
+      return null;
+    };
+
     let pageNo = 1;
-    while (true) {
-      const ids = await firmLinks(page, slug);
-      for (const id of ids) {
-        if (found.size >= opts.limit) break;
+    collect: while (true) {
+      for (const id of await firmLinks(page, slug)) {
+        if (found.size >= opts.limit || (await opts.shouldStop())) break collect;
         if (found.has(id)) continue;
-        for (let attempt = 0; attempt < 2; attempt++) {
-          const link = page.locator(`a[href^="/${slug}/firm/${id}"]`).first();
-          const resp = page.waitForResponse(isByid, { timeout: 10_000 }).catch(() => null);
-          await link.scrollIntoViewIfNeeded().catch(() => {});
-          await link.click({ timeout: 5_000 }).catch(() => {});
-          const got = await resp;
-          if (got) break;
-          if (blocked || (await looksBlocked(page))) throw new Error(BLOCKED_MSG);
+        const resp = await openCard(id);
+        if (!resp) {
+          skips.fail();
+        } else {
+          const text = await resp.text().catch(() => '');
+          const out = classifyByid(resp.status(), text, domain);
+          if (out.kind === 'blocked') throw new Error(BLOCKED_MSG);
+          if (out.kind === 'skip') skips.fail();
+          else {
+            skips.ok();
+            if (opts.onRaw) opts.onRaw(JSON.parse(text));
+            for (const p of out.places) if (!found.has(p.sourceId)) found.set(p.sourceId, p);
+          }
         }
-        if (parseError) throw parseError;
         if (blocked) throw new Error(BLOCKED_MSG);
         await sleep(rand(700, 1600));
       }
@@ -133,17 +145,14 @@ export async function searchDgis(opts: DgisSearchOpts): Promise<RawPlace[]> {
       const listResp = page.waitForResponse(isList, { timeout: 15_000 }).catch(() => null);
       await next.click();
       const lr = await listResp;
-      if (blocked || !lr || (await looksBlocked(page))) {
-        if (blocked || (await looksBlocked(page))) throw new Error(BLOCKED_MSG);
-        break;
-      }
+      await assertNotBlocked();
+      if (!lr) break;
       // Дать списку перерисоваться.
       await page.waitForURL(new RegExp(`/page/${pageNo + 1}`), { timeout: 10_000 }).catch(() => {});
       await sleep(800);
       pageNo++;
     }
-    await Promise.allSettled([...pending]);
-    if (parseError) throw parseError;
+    if (skips.skipped) console.warn(`2ГИС: пропущено карточек: ${skips.skipped}`);
     return [...found.values()].slice(0, opts.limit);
   } finally {
     await browser.close();
