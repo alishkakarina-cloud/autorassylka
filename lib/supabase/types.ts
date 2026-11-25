@@ -14,6 +14,143 @@ export type Database = {
   }
   public: {
     Tables: {
+      businesses: {
+        Row: {
+          address: string | null
+          category: string | null
+          city: string | null
+          country: string
+          dgis_id: string | null
+          email: string | null
+          enriched_at: string | null
+          google_place_id: string | null
+          id: string
+          instagram: string | null
+          instagram_followers: number | null
+          lat: number | null
+          lng: number | null
+          name: string
+          phone: string | null
+          phone_is_mobile: boolean
+          rating: number | null
+          reviews_count: number | null
+          scraped_at: string
+          source_urls: Json
+          sources: string[]
+          website: string | null
+          website_domain: string | null
+        }
+        Insert: {
+          address?: string | null
+          category?: string | null
+          city?: string | null
+          country: string
+          dgis_id?: string | null
+          email?: string | null
+          enriched_at?: string | null
+          google_place_id?: string | null
+          id?: string
+          instagram?: string | null
+          instagram_followers?: number | null
+          lat?: number | null
+          lng?: number | null
+          name: string
+          phone?: string | null
+          phone_is_mobile?: boolean
+          rating?: number | null
+          reviews_count?: number | null
+          scraped_at?: string
+          source_urls?: Json
+          sources?: string[]
+          website?: string | null
+          website_domain?: string | null
+        }
+        Update: {
+          address?: string | null
+          category?: string | null
+          city?: string | null
+          country?: string
+          dgis_id?: string | null
+          email?: string | null
+          enriched_at?: string | null
+          google_place_id?: string | null
+          id?: string
+          instagram?: string | null
+          instagram_followers?: number | null
+          lat?: number | null
+          lng?: number | null
+          name?: string
+          phone?: string | null
+          phone_is_mobile?: boolean
+          rating?: number | null
+          reviews_count?: number | null
+          scraped_at?: string
+          source_urls?: Json
+          sources?: string[]
+          website?: string | null
+          website_domain?: string | null
+        }
+        Relationships: []
+      }
+      leads: {
+        Row: {
+          business_id: string
+          created_at: string | null
+          id: string
+          notes: string | null
+          owner_id: string
+          search_id: string | null
+          status: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string | null
+          id?: string
+          notes?: string | null
+          owner_id: string
+          search_id?: string | null
+          status?: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string | null
+          id?: string
+          notes?: string | null
+          owner_id?: string
+          search_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leads_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "my_leads"
+            referencedColumns: ["business_id"]
+          },
+          {
+            foreignKeyName: "leads_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_search_id_fkey"
+            columns: ["search_id"]
+            isOneToOne: false
+            referencedRelation: "searches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           access_until: string | null
@@ -58,6 +195,107 @@ export type Database = {
           tariff_name?: string
         }
         Relationships: []
+      }
+      search_cache: {
+        Row: {
+          business_ids: string[]
+          city_norm: string | null
+          country: string | null
+          id: string
+          niche_norm: string | null
+          scraped_at: string
+          source: string | null
+        }
+        Insert: {
+          business_ids: string[]
+          city_norm?: string | null
+          country?: string | null
+          id?: string
+          niche_norm?: string | null
+          scraped_at?: string
+          source?: string | null
+        }
+        Update: {
+          business_ids?: string[]
+          city_norm?: string | null
+          country?: string | null
+          id?: string
+          niche_norm?: string | null
+          scraped_at?: string
+          source?: string | null
+        }
+        Relationships: []
+      }
+      searches: {
+        Row: {
+          added_count: number
+          cancel_requested: boolean
+          city: string
+          claimed_at: string | null
+          country: string
+          created_at: string | null
+          error: string | null
+          filters: Json
+          finished_at: string | null
+          found_count: number
+          id: string
+          max_leads: number
+          niche: string
+          note: string | null
+          owner_id: string
+          sources: string[]
+          started_at: string | null
+          status: string
+        }
+        Insert: {
+          added_count?: number
+          cancel_requested?: boolean
+          city: string
+          claimed_at?: string | null
+          country: string
+          created_at?: string | null
+          error?: string | null
+          filters?: Json
+          finished_at?: string | null
+          found_count?: number
+          id?: string
+          max_leads: number
+          niche: string
+          note?: string | null
+          owner_id: string
+          sources: string[]
+          started_at?: string | null
+          status?: string
+        }
+        Update: {
+          added_count?: number
+          cancel_requested?: boolean
+          city?: string
+          claimed_at?: string | null
+          country?: string
+          created_at?: string | null
+          error?: string | null
+          filters?: Json
+          finished_at?: string | null
+          found_count?: number
+          id?: string
+          max_leads?: number
+          niche?: string
+          note?: string | null
+          owner_id?: string
+          sources?: string[]
+          started_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "searches_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       wa_accounts: {
         Row: {
@@ -120,11 +358,53 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      my_leads: {
+        Row: {
+          address: string | null
+          business_id: string | null
+          category: string | null
+          city: string | null
+          country: string | null
+          created_at: string | null
+          email: string | null
+          instagram: string | null
+          instagram_followers: number | null
+          lead_id: string | null
+          lead_status: string | null
+          name: string | null
+          notes: string | null
+          owner_id: string | null
+          phone: string | null
+          phone_is_mobile: boolean | null
+          rating: number | null
+          reviews_count: number | null
+          search_id: string | null
+          sources: string[] | null
+          website: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leads_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_search_id_fkey"
+            columns: ["search_id"]
+            isOneToOne: false
+            referencedRelation: "searches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       has_access: { Args: never; Returns: boolean }
+      has_lead_for_business: { Args: { p_business: string }; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
+      lead_quota_left: { Args: { p_owner: string }; Returns: number }
       wa_slots_left: { Args: never; Returns: number }
     }
     Enums: {
