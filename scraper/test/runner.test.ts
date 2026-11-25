@@ -4,12 +4,14 @@ import { randomUUID } from 'node:crypto';
 import { loadLiveEnv, adminClient } from './live-env';
 import type { RawPlace } from '../src/types';
 import type { DgisSearchOpts } from '../src/sources/dgis';
+import { place } from './helpers';
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 const hasEnv = loadLiveEnv();
 const { runSearch } = await import('../src/runner');
 const { buildServer } = await import('../src/server');
 const { normalizeName } = await import('../src/normalize');
+const { upsertBusinesses } = await import('../src/db');
 
 const admin = hasEnv ? adminClient() : (null as never);
 const RUN = Math.random().toString(36).slice(2, 8);
@@ -216,27 +218,107 @@ describe.skipIf(!hasEnv)('runSearch (live DB, fake sources)', () => {
     const ph = await freshPhones(30);
     const n = niche('отмена');
     let id = '';
+    const g = fake(() => ph.map((p, i) => raw('google', `c${i}`, p, { website: `https://t${RUN}-c${i}.kg/` })));
+    let calls = 0;
+    // Отмена приходит, пока обогащается вторая пачка из 10.
+    const enrichWebsite = async () => {
+      if (++calls === 11) await admin.from('searches').update({ cancel_requested: true }).eq('id', id);
+      return { email: null, instagram: null };
+    };
+    id = await search(owner, { niche: n, sources: ['google'], maxLeads: 100 });
+    const res = await runSearch(id, { sources: { google: g }, enrichWebsite });
+    expect(res.status).toBe('cancelled');
+    expect(res.added).toBeGreaterThanOrEqual(1);
+    expect(res.added).toBeLessThan(30);
+    expect(res.added).toBe(10);
+    expect(res.note).toContain('Поиск отменён');
+    expect(await leadsOf(owner)).toHaveLength(10);
+    const r = await row(id);
+    expect(r).toMatchObject({ status: 'cancelled', added_count: 10 });
+    expect(r.finished_at).not.toBeNull();
+  });
+
+  it('cancel during collection → cancelled, found saved, no new leads, no cache', async () => {
+    const owner = await client();
+    const ph = await freshPhones(30);
+    const n = niche('отмена сбор');
+    let id = '';
     const g = fake(async (o) => {
       const out: RawPlace[] = [];
       for (let i = 0; i < 30; i++) {
         if (i === 10) await admin.from('searches').update({ cancel_requested: true }).eq('id', id);
         if (await o.shouldStop()) break;
-        out.push(raw('google', `c${i}`, ph[i]));
+        out.push(raw('google', `k${i}`, ph[i]));
       }
       return out;
     });
     id = await search(owner, { niche: n, sources: ['google'], maxLeads: 100 });
     const res = await runSearch(id, { sources: { google: g }, enrichWebsite: noWebsite });
-    expect(res.status).toBe('cancelled');
-    expect(res.added).toBeGreaterThanOrEqual(1);
-    expect(res.added).toBeLessThan(30);
-    expect(await leadsOf(owner)).toHaveLength(res.added);
-    const r = await row(id);
-    expect(r.status).toBe('cancelled');
-    expect(r.finished_at).not.toBeNull();
-    // неполный сбор не кэшируется
+    expect(res).toMatchObject({ status: 'cancelled', added: 0 });
+    expect(res.found).toBeGreaterThanOrEqual(10);
+    expect(res.found).toBeLessThan(30);
+    expect(res.note).toContain('Поиск отменён');
+    expect(await leadsOf(owner)).toHaveLength(0);
+    const { data: biz } = await admin.from('businesses').select('id').like('google_place_id', `t${RUN}-google-k%`);
+    expect(biz).toHaveLength(res.found);
     const { data: cache } = await admin.from('search_cache').select('id').eq('niche_norm', normalizeName(n));
     expect(cache).toHaveLength(0);
+  });
+
+  it('Instagram freshness is separate: no-IG search does not block a later IG search', async () => {
+    const ph = await freshPhones(1);
+    const n = niche('инста');
+    const g = fake(() => [raw('google', 'ig0', ph[0], { instagram: `t${RUN}_ig` })]);
+    const sel = 'enriched_at, instagram_enriched_at, instagram_followers, sources';
+    const biz = async () =>
+      (await admin.from('businesses').select(sel).eq('google_place_id', `t${RUN}-google-ig0`).single()).data!;
+
+    const owner1 = await client();
+    const id1 = await search(owner1, { niche: n, sources: ['google'] });
+    let offCalls = 0;
+    const offClient = { isEnabled: () => true, isBlocked: () => false, enrich: async () => (offCalls++, null) };
+    const r1 = await runSearch(id1, { sources: { google: g }, enrichWebsite: noWebsite, instagramClient: () => offClient });
+    expect(r1.added).toBe(1);
+    expect(offCalls).toBe(0);
+    const b1 = await biz();
+    expect(b1.enriched_at).not.toBeNull();
+    expect(b1.instagram_enriched_at).toBeNull();
+
+    // Без сессии Instagram не вызывается и не помечается проверенным.
+    const owner2 = await client();
+    const id2 = await search(owner2, { niche: n, sources: ['google', 'instagram'] });
+    let noSessionCalls = 0;
+    const noSession = { isEnabled: () => false, isBlocked: () => false, enrich: async () => (noSessionCalls++, null) };
+    await runSearch(id2, { sources: { google: g }, enrichWebsite: noWebsite, instagramClient: () => noSession });
+    expect(noSessionCalls).toBe(0);
+    expect((await biz()).instagram_enriched_at).toBeNull();
+
+    const owner3 = await client();
+    const id3 = await search(owner3, { niche: n, sources: ['google', 'instagram'] });
+    let igCalls = 0;
+    const igClient = {
+      isEnabled: () => true,
+      isBlocked: () => false,
+      enrich: async () => (igCalls++, { followers: 123, email: null, phone: null, externalUrl: null }),
+    };
+    const r3 = await runSearch(id3, { sources: { google: g }, enrichWebsite: noWebsite, instagramClient: () => igClient });
+    expect(g.calls).toBe(1); // второй и третий поиск — из кэша
+    expect(igCalls).toBe(1);
+    expect(r3.added).toBe(1);
+    const b3 = await biz();
+    expect(b3.instagram_followers).toBe(123);
+    expect(b3.instagram_enriched_at).not.toBeNull();
+    expect(b3.sources).toContain('instagram');
+  });
+
+  it('upsert: same phone but different google_place_id → separate businesses', async () => {
+    const [p] = await freshPhones(1);
+    const [a] = await upsertBusinesses([place({ name: 'A', phone: p, googlePlaceId: `t${RUN}-google-u1` })]);
+    const [b] = await upsertBusinesses([place({ name: 'B', phone: p, googlePlaceId: `t${RUN}-google-u2` })]);
+    expect(b).not.toBe(a);
+    // без своего google id — по телефону сливается с существующей
+    const [c] = await upsertBusinesses([place({ name: 'C', phone: p, sources: ['2gis'], dgisId: `t${RUN}-2gis-u3` })]);
+    expect([a, b]).toContain(c);
   });
 
   it('single source throws 2GIS parse error → failed with that text (Review Focus 1)', async () => {
@@ -329,5 +411,27 @@ describe.skipIf(!hasEnv)('POST /jobs/search', () => {
     const owner = await client();
     const id = await search(owner, { niche: niche('очередь'), sources: ['google'], status: 'queued' });
     expect((await post({ searchId: id })).statusCode).toBe(409);
+  });
+
+  it('second concurrent request for the same search → 409', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let started!: () => void;
+    const startedP = new Promise<void>((r) => (started = r));
+    const slow = fake(async () => {
+      started();
+      await gate;
+      return [];
+    });
+    const app2 = buildServer({ runDeps: { sources: { google: slow }, enrichWebsite: noWebsite } });
+    const owner = await client();
+    const id = await search(owner, { niche: niche('дубль'), sources: ['google'] });
+    const first = app2.inject({ method: 'POST', url: '/jobs/search', payload: { searchId: id } });
+    await startedP;
+    const second = await app2.inject({ method: 'POST', url: '/jobs/search', payload: { searchId: id.toUpperCase() } });
+    expect(second.statusCode).toBe(409);
+    release();
+    const r1 = await first;
+    expect(r1.statusCode).toBe(200);
   });
 });

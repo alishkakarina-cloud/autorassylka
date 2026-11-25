@@ -98,10 +98,11 @@ export interface BusinessRow {
   source_urls: Record<string, string>;
   scraped_at: string;
   enriched_at: string | null;
+  instagram_enriched_at: string | null;
 }
 
 const COLS =
-  'id, name, category, address, city, country, lat, lng, phone, phone_is_mobile, email, website, website_domain, instagram, instagram_followers, rating, reviews_count, sources, google_place_id, dgis_id, source_urls, scraped_at, enriched_at';
+  'id, name, category, address, city, country, lat, lng, phone, phone_is_mobile, email, website, website_domain, instagram, instagram_followers, rating, reviews_count, sources, google_place_id, dgis_id, source_urls, scraped_at, enriched_at, instagram_enriched_at';
 
 export function rowToPlace(r: BusinessRow): Place {
   return {
@@ -128,7 +129,7 @@ export function rowToPlace(r: BusinessRow): Place {
   };
 }
 
-type NewRow = Omit<BusinessRow, 'id' | 'scraped_at' | 'enriched_at'>;
+type NewRow = Omit<BusinessRow, 'id' | 'scraped_at' | 'enriched_at' | 'instagram_enriched_at'>;
 
 function placeToRow(p: Place): NewRow {
   return {
@@ -161,7 +162,7 @@ const FILL: (keyof NewRow)[] = [
 ];
 
 interface Entry {
-  row: NewRow & { id?: string; scraped_at?: string; enriched_at?: string | null };
+  row: NewRow & { id?: string; scraped_at?: string; enriched_at?: string | null; instagram_enriched_at?: string | null };
   isNew: boolean;
   dirty: boolean;
 }
@@ -210,13 +211,24 @@ export async function upsertBusinesses(places: Place[]): Promise<string[]> {
   add(await selectIn('phone', rows.map((r) => r.phone).filter((v): v is string => !!v)));
   add(await selectIn('website_domain', rows.map((r) => r.website_domain).filter((v): v is string => !!v)));
 
-  const idx = { gid: new Map<string, Entry>(), did: new Map<string, Entry>(), phone: new Map<string, Entry>(), dom: new Map<string, Entry>() };
+  const idx = { gid: new Map<string, Entry>(), did: new Map<string, Entry>(), phone: new Map<string, Entry[]>(), dom: new Map<string, Entry[]>() };
+  const push = (m: Map<string, Entry[]>, k: string, e: Entry) => {
+    const list = m.get(k) ?? [];
+    if (!list.includes(e)) list.push(e);
+    m.set(k, list);
+  };
   const index = (e: Entry) => {
     if (e.row.google_place_id && !idx.gid.has(e.row.google_place_id)) idx.gid.set(e.row.google_place_id, e);
     if (e.row.dgis_id && !idx.did.has(e.row.dgis_id)) idx.did.set(e.row.dgis_id, e);
-    if (e.row.phone && !idx.phone.has(e.row.phone)) idx.phone.set(e.row.phone, e);
-    if (e.row.website_domain && !idx.dom.has(e.row.website_domain)) idx.dom.set(e.row.website_domain, e);
+    if (e.row.phone) push(idx.phone, e.row.phone, e);
+    if (e.row.website_domain) push(idx.dom, e.row.website_domain, e);
   };
+  // По телефону/домену не сливаем, если у обеих сторон есть разные id места в одной колонке — это разные карточки.
+  const compatible = (e: Entry, r: NewRow) =>
+    !(e.row.google_place_id && r.google_place_id && e.row.google_place_id !== r.google_place_id) &&
+    !(e.row.dgis_id && r.dgis_id && e.row.dgis_id !== r.dgis_id);
+  const byContact = (m: Map<string, Entry[]>, k: string | null, r: NewRow) =>
+    (k && m.get(k)?.find((e) => compatible(e, r))) || null;
   // Старые записи — по возрастанию scraped_at, чтобы при совпадении телефона выигрывала первая.
   [...existing.values()]
     .sort((a, b) => a.scraped_at.localeCompare(b.scraped_at))
@@ -227,8 +239,8 @@ export async function upsertBusinesses(places: Place[]): Promise<string[]> {
     const m =
       (r.google_place_id && idx.gid.get(r.google_place_id)) ||
       (r.dgis_id && idx.did.get(r.dgis_id)) ||
-      (r.phone && idx.phone.get(r.phone)) ||
-      (r.website_domain && idx.dom.get(r.website_domain)) ||
+      byContact(idx.phone, r.phone, r) ||
+      byContact(idx.dom, r.website_domain, r) ||
       null;
     if (m) {
       mergeInto(m, r, (col, v) => {

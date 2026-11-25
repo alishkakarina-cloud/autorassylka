@@ -26,6 +26,7 @@ export type Database = {
           google_place_id: string | null
           id: string
           instagram: string | null
+          instagram_enriched_at: string | null
           instagram_followers: number | null
           lat: number | null
           lng: number | null
@@ -51,6 +52,7 @@ export type Database = {
           google_place_id?: string | null
           id?: string
           instagram?: string | null
+          instagram_enriched_at?: string | null
           instagram_followers?: number | null
           lat?: number | null
           lng?: number | null
@@ -76,6 +78,7 @@ export type Database = {
           google_place_id?: string | null
           id?: string
           instagram?: string | null
+          instagram_enriched_at?: string | null
           instagram_followers?: number | null
           lat?: number | null
           lng?: number | null

@@ -37,6 +37,7 @@ const CHUNK = 10;
 export const collectLimit = (maxLeads: number) => Math.min(maxLeads * 2, 200);
 
 export const QUOTA_NOTE = 'Достигнут месячный лимит лидов';
+export const CANCEL_NOTE = 'Поиск отменён';
 const INTERNAL_ERROR = 'Сбор прерван: внутренняя ошибка сборщика';
 const SAFE_PREFIXES = ['2ГИС: ', 'Google Карты: ', 'Доступ клиента закончился', 'Сбор прерван'];
 const SOURCE_LABEL: Record<Source, string> = { '2gis': '2ГИС', google: 'Google Карты' };
@@ -61,8 +62,6 @@ interface Collected {
 
 export async function runSearch(searchId: string, deps: RunDeps = {}): Promise<RunResult> {
   const now = deps.now ?? (() => new Date());
-  const search = await db.loadSearch(searchId);
-  if (!search) throw new Error('Поиск не найден');
 
   let found = 0;
   let added = 0;
@@ -87,6 +86,9 @@ export async function runSearch(searchId: string, deps: RunDeps = {}): Promise<R
   };
 
   try {
+    const search = await db.loadSearch(searchId);
+    if (!search) throw new Error('Поиск не найден');
+
     // Отмена: проверка в БД раз в 10 вызовов shouldStop (≈ раз в 10 мест у источников).
     let stopCalls = 0;
     const shouldStop = async () => {
@@ -180,26 +182,28 @@ export async function runSearch(searchId: string, deps: RunDeps = {}): Promise<R
     const candidates = await db.loadBusinesses(ids.filter((id) => !already.has(id)));
     const enricher = makeEnricher(search.sources.includes('instagram'), deps, now, notes);
 
-    for (let i = 0; i < candidates.length && added < search.max_leads; i += CHUNK) {
+    // После отмены новые лиды не добавляются (уже добавленные остаются).
+    for (let i = 0; !cancelled && i < candidates.length && added < search.max_leads; i += CHUNK) {
       const quota = await db.quotaLeft(search.owner_id);
-      const room = Math.min(search.max_leads - added, quota);
-      const quotaLimited = quota < search.max_leads - added;
-      if (room <= 0) {
+      if (quota <= 0) {
         notes.push(QUOTA_NOTE);
         break;
       }
-      const chunk = candidates.slice(i, i + CHUNK);
-      // После отмены — без обогащения: быстро сохраняем то, что уже нашли.
-      const rows = cancelled ? chunk : await enricher(chunk);
+      const room = Math.min(search.max_leads - added, quota);
+      const rows = await enricher(candidates.slice(i, i + CHUNK));
+      // Отмена проверяется прямо перед записью лидов пачки.
+      cancelled = await db.isCancelRequested(searchId);
+      if (cancelled) break;
       const pass = rows.filter((r) => applyFilters(db.rowToPlace(r), filters)).slice(0, room);
       added += await db.insertLeads(search.owner_id, searchId, pass.map((r) => r.id));
-      if (quotaLimited && pass.length === room) {
+      await db.updateProgress(searchId, { found_count: found, added_count: added });
+      // Месячный лимит — только если квота действительно исчерпана.
+      if (pass.length === room && added < search.max_leads && (await db.quotaLeft(search.owner_id)) <= 0) {
         notes.push(QUOTA_NOTE);
         break;
       }
-      await db.updateProgress(searchId, { found_count: found, added_count: added });
-      if (!cancelled) cancelled = await db.isCancelRequested(searchId);
     }
+    if (cancelled) notes.push(CANCEL_NOTE);
 
     return await finish(cancelled ? 'cancelled' : 'done', null);
   } catch (e) {
@@ -207,45 +211,47 @@ export async function runSearch(searchId: string, deps: RunDeps = {}): Promise<R
   }
 }
 
-/** Обогащение организаций, у которых enriched_at пуст или старше 30 дней. Пишет изменения в справочник. */
+/**
+ * Обогащение. Свежесть раздельная: enriched_at — сайт, instagram_enriched_at — Instagram (оба 30 дней).
+ * instagram_enriched_at ставится только после реальной попытки (есть сессия, клиент не заблокирован).
+ */
 function makeEnricher(useInstagram: boolean, deps: RunDeps, now: () => Date, notes: string[]) {
   const website = deps.enrichWebsite ?? enrichFromWebsite;
   let ig: InstagramClient | null = null;
   let igBlockedNoted = false;
 
   return async (rows: db.BusinessRow[]): Promise<db.BusinessRow[]> => {
-    const stale = (r: db.BusinessRow) => !r.enriched_at || now().getTime() - new Date(r.enriched_at).getTime() >= FRESH_MS;
+    const stale = (at: string | null) => !at || now().getTime() - new Date(at).getTime() >= FRESH_MS;
     const out = rows.map((r) => ({ ...r }));
-    const todo = out.filter(stale);
+    const touched = new Set<db.BusinessRow>();
+    const stamp = now().toISOString();
 
     // Сайты — параллельно в пределах пачки.
     await Promise.all(
-      todo.map(async (r) => {
-        if (!r.website || r.email) return;
-        const w = await website(r.website).catch(() => ({ email: null, instagram: null }));
-        if (w.email) {
-          r.email = w.email;
-          r.sources = [...new Set([...r.sources, 'website'])];
-        }
-        if (w.instagram && !r.instagram) r.instagram = w.instagram;
-      }),
+      out
+        .filter((r) => stale(r.enriched_at))
+        .map(async (r) => {
+          touched.add(r);
+          r.enriched_at = stamp;
+          if (!r.website || r.email) return;
+          const w = await website(r.website).catch(() => ({ email: null, instagram: null }));
+          if (w.email) {
+            r.email = w.email;
+            r.sources = [...new Set([...r.sources, 'website'])];
+          }
+          if (w.instagram && !r.instagram) r.instagram = w.instagram;
+        }),
     );
 
-    // Instagram — по одному (у клиента свои паузы); при блокировке дальше не ходим.
-    const igSkipped = new Set<string>();
+    // Instagram — по одному (у клиента свои паузы); без сессии или при блокировке не ходим и не помечаем.
     if (useInstagram) {
       ig ??= (deps.instagramClient ?? (() => createInstagramClient()))();
-      for (const r of todo) {
-        if (!r.instagram) continue;
-        if (ig.isBlocked()) {
-          igSkipped.add(r.id);
-          continue;
-        }
+      for (const r of out) {
+        if (!r.instagram || !stale(r.instagram_enriched_at) || !ig.isEnabled() || ig.isBlocked()) continue;
         const p = await ig.enrich(r.instagram).catch(() => null);
-        if (p === 'blocked') {
-          igSkipped.add(r.id);
-          continue;
-        }
+        if (p === 'blocked') continue;
+        touched.add(r);
+        r.instagram_enriched_at = stamp;
         if (!p) continue;
         r.instagram_followers = p.followers ?? r.instagram_followers;
         if (!r.email && p.email) r.email = p.email;
@@ -264,11 +270,7 @@ function makeEnricher(useInstagram: boolean, deps: RunDeps, now: () => Date, not
       }
     }
 
-    const stamp = now().toISOString();
-    for (const r of todo) {
-      // Если Instagram был нужен, но заблокирован — оставляем enriched_at пустым, чтобы дообогатить позже.
-      const enriched_at = igSkipped.has(r.id) ? r.enriched_at : stamp;
-      r.enriched_at = enriched_at;
+    for (const r of touched) {
       await db.updateBusiness(r.id, {
         email: r.email,
         instagram: r.instagram,
@@ -276,7 +278,8 @@ function makeEnricher(useInstagram: boolean, deps: RunDeps, now: () => Date, not
         phone: r.phone,
         phone_is_mobile: r.phone_is_mobile,
         sources: r.sources,
-        enriched_at,
+        enriched_at: r.enriched_at,
+        instagram_enriched_at: r.instagram_enriched_at,
       });
     }
     return out;

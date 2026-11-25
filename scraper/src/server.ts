@@ -3,7 +3,7 @@ import { searchDgis } from './sources/dgis';
 import { searchGoogle } from './sources/google';
 import { enrichFromWebsite } from './enrich/website';
 import { createInstagramClient } from './enrich/instagram';
-import { runSearch } from './runner';
+import { runSearch, type RunDeps } from './runner';
 import { loadSearch } from './db';
 
 interface DgisBody {
@@ -25,7 +25,10 @@ const isLimit = (v: unknown): v is number => typeof v === 'number' && Number.isI
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function buildServer() {
+/** Поиски, которые сейчас выполняются в этом процессе: повторный запрос того же id → 409. */
+const runningSearches = new Set<string>();
+
+export function buildServer(opts: { runDeps?: RunDeps } = {}) {
   const app = Fastify({ logger: true });
   app.get('/health', async () => ({ ok: true }));
 
@@ -87,14 +90,22 @@ export function buildServer() {
 
   // Задание от n8n: выполнить поиск, который n8n уже перевёл в running. Ответ — по окончании сбора.
   app.post<{ Body: { searchId?: unknown } }>('/jobs/search', async (req, reply) => {
-    const searchId = req.body?.searchId;
-    if (typeof searchId !== 'string' || !UUID.test(searchId)) {
+    const raw = req.body?.searchId;
+    if (typeof raw !== 'string' || !UUID.test(raw)) {
       return reply.code(400).send({ error: 'searchId — uuid' });
     }
-    const search = await loadSearch(searchId);
-    if (!search) return reply.code(404).send({ error: 'поиск не найден' });
-    if (search.status !== 'running') return reply.code(409).send({ error: `статус поиска: ${search.status}` });
-    return runSearch(searchId);
+    const searchId = raw.toLowerCase();
+    // Отметка ставится до первого await, чтобы два одновременных запроса не прошли оба.
+    if (runningSearches.has(searchId)) return reply.code(409).send({ error: 'поиск уже выполняется' });
+    runningSearches.add(searchId);
+    try {
+      const search = await loadSearch(searchId);
+      if (!search) return reply.code(404).send({ error: 'поиск не найден' });
+      if (search.status !== 'running') return reply.code(409).send({ error: `статус поиска: ${search.status}` });
+      return await runSearch(searchId, opts.runDeps);
+    } finally {
+      runningSearches.delete(searchId);
+    }
   });
   return app;
 }

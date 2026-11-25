@@ -37,6 +37,8 @@ export interface InstagramClientOptions {
 export interface InstagramClient {
   enrich(username: string): Promise<InstagramProfile | null | 'blocked'>;
   isBlocked(): boolean;
+  /** Есть ли сессия: без неё enrich всегда отдаёт null и ничего не проверяет. */
+  isEnabled(): boolean;
 }
 
 const MAX_BODY = 2 * 1024 * 1024;
@@ -70,6 +72,7 @@ export function createInstagramClient(opts: InstagramClientOptions = {}): Instag
 
   return {
     isBlocked: () => blocked,
+    isEnabled: () => sessionId.trim().length > 0,
     async enrich(username) {
       if (!sessionId.trim()) return null;
       if (blocked) return 'blocked';
