@@ -32,3 +32,10 @@
 ## Тесты и боевая база
 - Тесты (`npm test`) работают с БОЕВЫМ проектом Supabase и создают тестовых пользователей с email `...@example.com`.
 - Если прогон прервали (Ctrl+C, сбой), в базе могут остаться тестовые пользователи. Убрать: `npm run test:cleanup` (удаляет всех `@example.com` вместе с их WhatsApp-аккаунтами, печатает только числа).
+
+## Сборщик (папка `scraper/`)
+- Отдельный сервис в Docker (Node 22 + TypeScript через tsx + Playwright): собирает компании с 2ГИС и Google Карт и пишет в Supabase. Порт `127.0.0.1:8090`, проверка: `GET /health` → `{"ok":true}`.
+- Это отдельный npm-пакет со своими `package.json` и тестами; в сборку Next.js не входит (исключён из `tsconfig`/eslint корня).
+- Тесты сборщика: `cd scraper && npm install && npm test` (корневой `npm test` их не запускает).
+- Версия `playwright` в `scraper/package.json` и тег образа в `scraper/Dockerfile` (`mcr.microsoft.com/playwright:v<версия>-noble`) должны совпадать; менять только вместе.
+- Логика без браузера: `normalize.ts` (телефоны, домены, Instagram, названия), `merge.ts` (слияние дублей), `filters.ts` (фильтры поиска), `limiter.ts` (ограничитель параллельности).

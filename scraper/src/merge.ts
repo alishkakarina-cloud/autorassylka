@@ -1,0 +1,61 @@
+import { normalizeName } from './normalize';
+import type { Place } from './types';
+
+function keys(p: Place): string[] {
+  const k: string[] = [];
+  if (p.phone) k.push('p:' + p.phone);
+  if (p.websiteDomain) k.push('d:' + p.websiteDomain);
+  const n = normalizeName(p.name);
+  if (n && p.city) k.push('n:' + n + '|' + p.city.toLowerCase());
+  return k;
+}
+
+function filled(p: Place): number {
+  return Object.values(p).filter(
+    (v) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0),
+  ).length;
+}
+
+function mergeTwo(a: Place, b: Place): Place {
+  const [main, other] = filled(b) > filled(a) ? [b, a] : [a, b];
+  const out: Place = { ...main };
+  const rec = out as unknown as Record<string, unknown>;
+  for (const key of Object.keys(out) as (keyof Place)[]) {
+    if (key === 'sources' || key === 'sourceUrls' || key === 'phoneIsMobile') continue;
+    if (out[key] === null || out[key] === undefined || out[key] === '') rec[key] = other[key];
+  }
+  out.phoneIsMobile = out.phone ? (main.phone === out.phone ? main.phoneIsMobile : other.phoneIsMobile) : false;
+  out.sources = [...new Set([...main.sources, ...other.sources])];
+  out.sourceUrls = { ...other.sourceUrls, ...main.sourceUrls };
+  return out;
+}
+
+export function mergePlaces(places: Place[]): Place[] {
+  const parent = places.map((_, i) => i);
+  const find = (i: number): number => {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]];
+      i = parent[i];
+    }
+    return i;
+  };
+  const seen = new Map<string, number>();
+  places.forEach((p, i) => {
+    for (const k of keys(p)) {
+      const j = seen.get(k);
+      if (j === undefined) seen.set(k, i);
+      else parent[find(i)] = find(j);
+    }
+  });
+  const groups = new Map<number, Place>();
+  const order: number[] = [];
+  places.forEach((p, i) => {
+    const r = find(i);
+    const cur = groups.get(r);
+    if (!cur) {
+      groups.set(r, p);
+      order.push(r);
+    } else groups.set(r, mergeTwo(cur, p));
+  });
+  return order.map((r) => groups.get(r)!);
+}

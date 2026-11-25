@@ -1,0 +1,19 @@
+import { describe, it, expect } from 'vitest';
+import { createLimiter } from '../src/limiter';
+
+describe('createLimiter', () => {
+  it('limits concurrency', async () => {
+    const lim = createLimiter(2);
+    let active = 0;
+    let peak = 0;
+    const job = async () => {
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise((r) => setTimeout(r, 10));
+      active--;
+      return 1;
+    };
+    await Promise.all(Array.from({ length: 6 }, () => lim(job)));
+    expect(peak).toBe(2);
+  });
+});

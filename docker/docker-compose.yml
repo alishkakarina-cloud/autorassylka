@@ -71,6 +71,19 @@ services:
       - evo_redis:/data
     networks: [rassylka]
 
+  scraper:
+    build: ../scraper
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+      - IG_SESSIONID=${IG_SESSIONID:-}
+      - TZ=Asia/Bishkek
+    shm_size: 1gb
+    networks: [rassylka]
+
 volumes:
   evolution_instances:
   evo_pgdata:
