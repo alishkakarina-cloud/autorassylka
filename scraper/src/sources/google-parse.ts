@@ -185,3 +185,33 @@ export function isGoogleBlocked(url: string, html: string): boolean {
   if (/recaptcha|g-recaptcha/i.test(html) && SORRY_RE.test(html)) return true;
   return /<title>[^<]*(sorry|unusual traffic)/i.test(html);
 }
+
+const NO_RESULTS_RE = /Ничего не найдено|Не удалось найти|No results found|Google Maps can't find|Google Карты не могут найти/i;
+
+/** Текст страницы — «ничего не найдено» по запросу. */
+export function isGoogleNoResults(text: string): boolean {
+  return NO_RESULTS_RE.test(text);
+}
+
+type Contact = Pick<Partial<RawPlace>, 'phones' | 'address' | 'website'>;
+
+/** Та же карточка, что и предыдущая (телефоны + адрес совпали, и они не пустые) — признак устаревшей панели. */
+export function sameContacts(a: Contact | undefined, b: Contact): boolean {
+  if (!a) return false;
+  const pa = (a.phones ?? []).join('|');
+  const pb = (b.phones ?? []).join('|');
+  if (!pa && !a.address) return false;
+  return pa === pb && (a.address ?? '') === (b.address ?? '');
+}
+
+/** Подряд ≥ max открытых мест без телефона, адреса и сайта — разметка панели изменилась. */
+export function createEmptyPlaceTracker(max = 5) {
+  let streak = 0;
+  return {
+    check(p: Contact) {
+      const empty = !(p.phones && p.phones.length) && !p.address && !p.website;
+      streak = empty ? streak + 1 : 0;
+      if (streak >= max) throw new Error(GOOGLE_PARSE_ERROR);
+    },
+  };
+}

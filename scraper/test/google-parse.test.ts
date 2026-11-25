@@ -7,9 +7,12 @@ import {
   coordsFromUrl,
   placeIdFromUrl,
   isGoogleBlocked,
+  isGoogleNoResults,
+  sameContacts,
+  createEmptyPlaceTracker,
 } from '../src/sources/google-parse';
 import { googleSearchUrl } from '../src/sources/google';
-import { normalizePhone } from '../src/normalize';
+import { normalizePhone, toPlace } from '../src/normalize';
 
 const fx = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
 const list = fx('google-list.html');
@@ -120,5 +123,40 @@ describe('google helpers', () => {
     expect(googleSearchUrl('стоматология', 'Алматы', 'KZ')).toBe(
       `https://www.google.com/maps/search/${encodeURIComponent('стоматология Алматы')}?hl=ru&gl=kz`,
     );
+  });
+});
+
+describe('google review guards', () => {
+  it('place-1 through toPlace: instagram site → website null, instagram handle', () => {
+    const p = parseGooglePlace(place1, urlOf(place1));
+    const pl = toPlace({ source: 'google', sourceId: p.sourceId!, url: urlOf(place1), name: p.name!, ...p, phones: p.phones! }, 'KG');
+    expect(pl.website).toBeNull();
+    expect(pl.websiteDomain).toBeNull();
+    expect(pl.instagram).toBe('adriano_coffee');
+    expect(pl.phone).toBe('+996555222573');
+    expect(pl.googlePlaceId).toBe('0x389eb673c2da4693:0xf6cb4611c4db3116');
+  });
+
+  it('isGoogleNoResults', () => {
+    expect(isGoogleNoResults('По запросу «xyz» ничего не найдено. Ничего не найдено')).toBe(true);
+    expect(isGoogleNoResults("Google Maps can't find xyz")).toBe(true);
+    expect(isGoogleNoResults('Результаты Adriano Coffee 4,5')).toBe(false);
+  });
+
+  it('sameContacts: stale panel detection', () => {
+    const a = parseGooglePlace(place1);
+    const b = parseGooglePlace(place2);
+    expect(sameContacts(undefined, a)).toBe(false);
+    expect(sameContacts(a, a)).toBe(true);
+    expect(sameContacts(a, b)).toBe(false);
+    expect(sameContacts({ phones: [] }, { phones: [] })).toBe(false); // пустые не сравниваем
+  });
+
+  it('createEmptyPlaceTracker: 5 empty places in a row → parse error, a filled one resets', () => {
+    const t = createEmptyPlaceTracker(5);
+    for (let i = 0; i < 4; i++) t.check({ phones: [] });
+    t.check({ phones: [], address: 'x' });
+    for (let i = 0; i < 4; i++) t.check({ phones: [] });
+    expect(() => t.check({ phones: [] })).toThrow(new Error('Google Карты: не удалось разобрать выдачу'));
   });
 });

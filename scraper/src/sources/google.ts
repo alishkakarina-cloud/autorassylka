@@ -4,10 +4,12 @@ import { browserLimiter } from '../limiter';
 import { createSkipTracker } from './dgis-parse';
 import {
   GOOGLE_PARSE_ERROR,
+  createEmptyPlaceTracker,
   isGoogleBlocked,
+  isGoogleNoResults,
+  sameContacts,
   parseGoogleList,
   parseGooglePlace,
-  placeIdFromUrl,
   type GoogleListItem,
 } from './google-parse';
 
@@ -29,13 +31,6 @@ const END_RE = /Больше результатов нет|просмотрел�
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
-const safeDecode = (s: string) => {
-  try {
-    return decodeURIComponent(s);
-  } catch {
-    return s;
-  }
-};
 
 export function googleSearchUrl(niche: string, city: string, country: string): string {
   const q = encodeURIComponent(`${niche.trim()} ${city.trim()}`);
@@ -111,7 +106,11 @@ async function runSession(opts: GoogleSearchOpts): Promise<RawPlace[]> {
     });
     const page = await ctx.newPage();
 
-    await page.goto(googleSearchUrl(opts.niche, opts.city, opts.country), { waitUntil: 'domcontentloaded', timeout: 45_000 });
+    await page
+      .goto(googleSearchUrl(opts.niche, opts.city, opts.country), { waitUntil: 'domcontentloaded', timeout: 45_000 })
+      .catch((e) => {
+        throw new Error(`Google Карты: страница не открылась (${e instanceof Error ? e.message.split(/\r?\n/)[0] : e})`);
+      });
     await assertNotBlocked(page);
     await passConsent(page);
 
@@ -132,24 +131,44 @@ async function runSession(opts: GoogleSearchOpts): Promise<RawPlace[]> {
       if (!id || !p.name) return [];
       return [{ ...p, source: 'google', sourceId: id, url: page.url().replace(/\?.*$/, ''), name: p.name, city: opts.city, phones: p.phones ?? [] }];
     }
-    if (state === 'none') return [];
+    if (state === 'none') {
+      // Пусто: либо Google честно ничего не нашёл, либо разметка ленты изменилась.
+      const text = await page.locator('body').innerText({ timeout: 5_000 }).catch(() => '');
+      if (isGoogleNoResults(text)) return [];
+      throw new Error(GOOGLE_PARSE_ERROR);
+    }
 
     await scrollFeed(page, opts.limit, opts.shouldStop);
-    const feedHtml = await page.locator(FEED).first().evaluate((el) => el.outerHTML);
+    let feedHtml: string;
+    try {
+      feedHtml = await page.locator(FEED).first().evaluate((el) => el.outerHTML, undefined, { timeout: 10_000 });
+    } catch {
+      throw new Error('Google Карты: не удалось прочитать ленту результатов');
+    }
     opts.onRaw?.('list', feedHtml, page.url());
     const items: GoogleListItem[] = parseGoogleList(feedHtml).slice(0, opts.limit);
 
+    const empties = createEmptyPlaceTracker(5);
+    let prev: ReturnType<typeof parseGooglePlace> | undefined;
     for (const item of items) {
       if (found.size >= opts.limit || (await opts.shouldStop())) break;
       if (found.has(item.placeId)) continue;
-      const detail = await openPlace(page, item);
-      if (!detail) {
+      let detail = await openPlace(page, item);
+      let p = detail ? parseGooglePlace(detail.html, detail.url) : undefined;
+      // Панель с теми же телефоном и адресом, что у прошлого места, — устаревшая: одна повторная попытка.
+      if (p && sameContacts(prev, p)) {
+        detail = await openPlace(page, item);
+        p = detail ? parseGooglePlace(detail.html, detail.url) : undefined;
+        if (p && sameContacts(prev, p)) p = undefined;
+      }
+      if (!detail || !p) {
         skips.fail();
         await assertNotBlocked(page);
       } else {
         skips.ok();
+        empties.check(p);
+        prev = p;
         opts.onRaw?.('place', detail.html, detail.url);
-        const p = parseGooglePlace(detail.html, detail.url);
         found.set(item.placeId, {
           source: 'google',
           sourceId: item.placeId,
@@ -175,32 +194,55 @@ async function runSession(opts: GoogleSearchOpts): Promise<RawPlace[]> {
   }
 }
 
-/** Клик по карточке в ленте (та же вкладка) → панель места. Одна повторная попытка. */
+const SEEN = 'data-ar-seen';
+
+/**
+ * Клик по карточке в ленте (та же вкладка) → панель места. Одна повторная попытка.
+ * Google создаёт для каждого места новый узел панели (div[role=main] с aria-label = имя),
+ * поэтому перед кликом помечаем все текущие панели и ждём НОВУЮ (непомеченную) панель
+ * при URL с placeId этого места. Таймаут = неудачная попытка, старую панель не читаем.
+ */
 async function openPlace(page: Page, item: GoogleListItem): Promise<{ html: string; url: string } | null> {
   const link = page.locator(`${FEED} a[href*="${item.placeId}"]`).first();
   for (let attempt = 0; attempt < 2; attempt++) {
     if (!(await link.count())) return null;
+    await page.evaluate((seen) => document.querySelectorAll('div[role="main"]').forEach((e) => e.setAttribute(seen, '1')), SEEN);
     await link.scrollIntoViewIfNeeded().catch(() => {});
     // Поверх ссылки лежит разметка карточки — кликаем саму ссылку из JS.
     await link.evaluate((a) => (a as HTMLElement).click()).catch(() => {});
     const ok = await page
-      .waitForURL((u) => placeIdFromUrl(safeDecode(u.toString())) === item.placeId, { timeout: 10_000 })
+      .waitForFunction(
+        ({ id, seen }) => {
+          let href = location.href;
+          try {
+            href = decodeURIComponent(href);
+          } catch {}
+          if (!href.toLowerCase().includes('!1s' + id)) return false;
+          return [...document.querySelectorAll('div[role="main"]')].some(
+            (e) => !e.hasAttribute(seen) && !e.querySelector('[role="feed"]') && e.getAttribute('aria-label') && e.querySelector('h1'),
+          );
+        },
+        { id: item.placeId, seen: SEEN },
+        { timeout: 10_000 },
+      )
       .then(() => true)
       .catch(() => false);
     if (!ok) {
       await assertNotBlocked(page);
       continue;
     }
-    // Дождаться, что панель перерисована под это место (заголовок = имя карточки).
-    await page
-      .waitForFunction(
-        (name) => [...document.querySelectorAll('div[role="main"] h1')].some((h) => h.textContent?.trim() === name),
-        item.name,
-        { timeout: 8_000 },
+    await sleep(rand(500, 900)); // дать дорисоваться телефону/сайту
+    const html = await page
+      .$$eval(
+        'div[role="main"]',
+        (els, seen) => {
+          const fresh = els.filter((e) => !e.hasAttribute(seen) && !e.querySelector('[role="feed"]') && e.querySelector('h1'));
+          return fresh.length ? fresh[fresh.length - 1].outerHTML : '';
+        },
+        SEEN,
       )
-      .catch(() => {});
-    await sleep(rand(500, 900));
-    return { html: await placePanelHtml(page), url: page.url() };
+      .catch(() => '');
+    if (html) return { html, url: page.url() };
   }
   return null;
 }
