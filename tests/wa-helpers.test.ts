@@ -9,6 +9,7 @@ describe("waStatusLabel", () => {
     ["disconnected", "Отключён"],
     ["failed", "Ошибка"],
     ["banned", "Заблокирован"],
+    ["creating", "Ожидание"],
   ])("%s -> %s", (status, label) => {
     expect(waStatusLabel(status)).toBe(label);
   });

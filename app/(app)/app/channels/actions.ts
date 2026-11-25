@@ -52,7 +52,7 @@ export async function retryWaConnect(id: string): Promise<WaActionResult> {
   const { supabase, row } = await findOwn(id);
   if (!row || row.owner_id !== me.id || row.delete_requested) return { ok: false, error: NOT_FOUND };
   if (!["failed", "disconnected"].includes(row.status)) {
-    return { ok: false, error: "Повторить можно только для отключённого номера или после ошибки" };
+    return { ok: false, error: "Попробовать снова можно только для отключённого номера или после ошибки" };
   }
   if (row.status === "failed") {
     // строка с ошибкой слот не занимает — после повтора займёт
@@ -73,6 +73,7 @@ export async function retryWaConnect(id: string): Promise<WaActionResult> {
     .eq("owner_id", me.id)
     .eq("status", row.status)
     .select("id");
+  if (error?.code === "42501") return { ok: false, error: "Лимит номеров по тарифу исчерпан" };
   if (error || !data?.length) return { ok: false, error: "Не удалось повторить подключение" };
   revalidatePath("/app/channels");
   return { ok: true, id };
@@ -83,12 +84,14 @@ export async function removeWaAccount(id: string): Promise<WaActionResult> {
   if (!idSchema.safeParse(id).success) return { ok: false, error: NOT_FOUND };
   const { row } = await findOwn(id);
   if (!row || row.owner_id !== me.id) return { ok: false, error: NOT_FOUND };
+  if (row.delete_requested) return { ok: true, id }; // уже удаляется
 
   const { data, error } = await createAdminClient()
     .from("wa_accounts")
     .update({ status: "disconnected", delete_requested: true, qr_base64: null })
     .eq("id", id)
     .eq("owner_id", me.id)
+    .eq("delete_requested", false)
     .select("id");
   if (error || !data?.length) return { ok: false, error: "Не удалось удалить номер" };
   revalidatePath("/app/channels");

@@ -126,6 +126,36 @@ describe("wa_accounts RLS", () => {
     expect(third.error).toBeNull();
   });
 
+  it("два параллельных «Попробовать снова» из failed не превышают лимит", async () => {
+    await clearRows(a.id);
+    const admin = adminClient();
+    const { data: rows, error } = await withRetry("insert failed", async () =>
+      admin
+        .from("wa_accounts")
+        .insert([
+          { owner_id: a.id, label: "f1", status: "failed" },
+          { owner_id: a.id, label: "f2", status: "failed" },
+        ])
+        .select("id"),
+    );
+    expect(error).toBeNull();
+    // одна попытка без повторов: важна именно одновременность двух запросов
+    const results = await Promise.all(
+      rows!.map(async (r) =>
+        admin.from("wa_accounts").update({ status: "pending" }).eq("id", r.id).eq("status", "failed").select("id"),
+      ),
+    );
+    expect(results.filter((r) => !r.error && r.data?.length).length).toBe(1);
+    const { count } = await withRetry("count", async () =>
+      admin
+        .from("wa_accounts")
+        .select("id", { count: "exact", head: true })
+        .eq("owner_id", a.id)
+        .neq("status", "failed"),
+    );
+    expect(count).toBe(1);
+  });
+
   it("клиент с истёкшим доступом не может вставить строку", async () => {
     const res = await insertRow(expired);
     expect(res.error).not.toBeNull();

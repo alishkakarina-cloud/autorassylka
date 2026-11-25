@@ -67,7 +67,7 @@ export function WaConnect({
   }, [supabase, ownerId, setActiveId]);
 
   // Список обновляем, пока есть номера «в процессе» или открыт диалог
-  const busy = dialogOpen || rows.some((r) => r.delete_requested || r.status === "pending" || r.status === "qr");
+  const busy = dialogOpen || rows.some((r) => r.delete_requested || r.status === "pending" || r.status === "creating" || r.status === "qr");
   useEffect(() => {
     if (!busy) return;
     const t = setInterval(reload, dialogOpen ? ROW_POLL_MS : LIST_POLL_MS);
@@ -124,14 +124,14 @@ export function WaConnect({
               </Badge>
               {!r.delete_requested && (
                 <div className="flex gap-2">
-                  {(r.status === "pending" || r.status === "qr") && (
+                  {(r.status === "pending" || r.status === "creating" || r.status === "qr") && (
                     <Button size="sm" variant="outline" onClick={() => (setActiveId(r.id), setDialogOpen(true))}>
                       Показать QR
                     </Button>
                   )}
                   {(r.status === "failed" || r.status === "disconnected") && (
                     <Button size="sm" variant="outline" disabled={pending} onClick={() => retry(r.id)}>
-                      Повторить
+                      Попробовать снова
                     </Button>
                   )}
                   <Button size="sm" variant="ghost" disabled={pending} onClick={() => remove(r)}>
@@ -241,7 +241,7 @@ function ConnectProgress({ row }: { row: WaAccount }) {
   if (row.status === "failed" || row.status === "banned" || row.status === "disconnected") {
     return (
       <p role="alert" className="text-sm text-destructive">
-        {row.last_error || waStatusLabel(row.status)}. Закройте окно и нажмите «Повторить».
+        {row.last_error || waStatusLabel(row.status)}. Закройте окно и нажмите «Попробовать снова».
       </p>
     );
   }

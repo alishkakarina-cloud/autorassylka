@@ -1,13 +1,14 @@
 import type { Database } from "@/lib/supabase/types";
 
 export type WaAccount = Database["public"]["Tables"]["wa_accounts"]["Row"];
-export type WaStatus = "pending" | "qr" | "connected" | "disconnected" | "failed" | "banned";
+export type WaStatus = "pending" | "creating" | "qr" | "connected" | "disconnected" | "failed" | "banned";
 
 /** Через сколько «Ожидания» считаем, что сервер подключения не отвечает. */
 export const WA_PENDING_TIMEOUT_MS = 2 * 60 * 1000;
 
 const LABELS: Record<WaStatus, string> = {
   pending: "Ожидание",
+  creating: "Ожидание",
   qr: "Сканируйте QR",
   connected: "Подключён",
   disconnected: "Отключён",
