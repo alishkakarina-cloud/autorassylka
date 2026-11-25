@@ -1,8 +1,36 @@
 import Fastify from 'fastify';
+import { searchDgis } from './sources/dgis';
+
+interface DgisBody {
+  niche?: string;
+  city?: string;
+  country?: 'KG' | 'KZ';
+  limit?: number;
+}
 
 export function buildServer() {
   const app = Fastify({ logger: true });
   app.get('/health', async () => ({ ok: true }));
+
+  // Отладка и smoke: прямой сбор из 2ГИС.
+  app.post<{ Body: DgisBody }>('/debug/dgis', async (req, reply) => {
+    const { niche, city, country = 'KG', limit = 20 } = req.body ?? {};
+    if (!niche || !city || (country !== 'KG' && country !== 'KZ')) {
+      return reply.code(400).send({ error: 'niche, city, country (KG|KZ) обязательны' });
+    }
+    try {
+      return await searchDgis({
+        niche,
+        city,
+        country,
+        limit: Math.max(1, Math.min(Number(limit) || 20, 200)),
+        shouldStop: async () => false,
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      return reply.code(msg.startsWith('2ГИС') ? 422 : 500).send({ error: msg });
+    }
+  });
   return app;
 }
 

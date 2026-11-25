@@ -1,0 +1,1314 @@
+{
+ "meta": {
+  "code": 200
+ },
+ "result": {
+  "total": 10,
+  "items": [
+   {
+    "id": "70000001103753293_434333444df5eA8d6JCH1J2JHGIIG2G432443355ed-986305698AA8I213A634B-70B004d4128J28C397639693H4IJH3IifB6fchd6585G4G2732000014H3J3H3765fd",
+    "type": "branch",
+    "name": "Aiza Terrace, кофейня",
+    "name_ex": {
+     "extension": "кофейня",
+     "primary": "Aiza Terrace"
+    },
+    "locale": "ru_KG",
+    "address_name": "улица Сухэ-Батора, 9а",
+    "address": {
+     "building_id": "15763234351144247",
+     "components": [
+      {
+       "number": "9а",
+       "street": "улица Сухэ-Батора",
+       "street_id": "15763337430173627",
+       "type": "street_number"
+      }
+     ],
+     "postcode": "720060"
+    },
+    "adm_div": [
+     {
+      "id": "23",
+      "name": "Кыргызстан",
+      "type": "country"
+     },
+     {
+      "id": "70030076149164641",
+      "name": "Бишкек",
+      "type": "region"
+     },
+     {
+      "city_alias": "bishkek",
+      "flags": {
+       "is_default": true,
+       "is_region_center": true
+      },
+      "id": "15763221466054725",
+      "is_default": true,
+      "name": "Бишкек",
+      "type": "city"
+     },
+     {
+      "id": "70030076170260091",
+      "name": "Октябрьский район",
+      "type": "district"
+     },
+     {
+      "detailed_subtype": "microdistrict",
+      "id": "15763260120760328",
+      "name": "Асанбай м-н",
+      "type": "living_area"
+     }
+    ],
+    "point": {
+     "lat": 42.822567,
+     "lon": 74.618055
+    },
+    "rubrics": [
+     {
+      "alias": "kofejjni",
+      "id": "162",
+      "kind": "primary",
+      "name": "Кофейни",
+      "parent_id": "2",
+      "short_id": 162
+     }
+    ],
+    "reviews": {
+     "general_rating": 4.7,
+     "general_review_count": 1076,
+     "general_review_count_with_stars": 2360,
+     "is_reviewable": false,
+     "is_reviewable_on_flamp": true,
+     "items": [
+      {
+       "is_reviewable": true,
+       "tag": "2gis_reviews"
+      }
+     ],
+     "org_rating": 4.7,
+     "org_review_count": 1076,
+     "org_review_count_with_stars": 2360
+    },
+    "contact_groups": [
+     {
+      "contacts": [
+       {
+        "text": "+996 225‒00‒16‒19",
+        "code": "70000001104924480",
+        "print_text": "+996 225‒00‒16‒19",
+        "type": "phone",
+        "value": "+996225001619"
+       },
+       {
+        "type": "email",
+        "text": "aizaterracebythebeach@gmail.com",
+        "value": "aizaterracebythebeach@gmail.com",
+        "code": "70000001103791161"
+       },
+       {
+        "url": "https://instagram.com/aizaterrace.bishkek",
+        "text": "https://instagram.com/aizaterrace.bishkek",
+        "code": "70000001103753297",
+        "type": "instagram",
+        "value": "https://instagram.com/aizaterrace.bishkek"
+       },
+       {
+        "url": "https://wa.me/996700446644?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "text": "https://wa.me/996700446644?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "code": "70000001103753296",
+        "type": "whatsapp",
+        "value": "https://wa.me/996700446644?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A"
+       }
+      ]
+     }
+    ],
+    "org": {
+     "branch_count": 1,
+     "extension": "кофейня",
+     "id": "70000001103753292",
+     "name": "Aiza Terrace, кофейня",
+     "primary": "Aiza Terrace"
+    }
+   },
+   {
+    "id": "70000001118086961_434333444df5eA8d6JCH1J2JHGIIG2G432443355ed-986305698AA8I228396B8-70B004d4128J28C397639693H4IJH3IifB6fchd6585G4G2732000012H4J3H376564",
+    "type": "branch",
+    "name": "Social coffee Ortosai",
+    "name_ex": {
+     "primary": "Social coffee Ortosai"
+    },
+    "locale": "ru_KG",
+    "address_name": "улица Жусупа Абдрахманова, 173",
+    "address": {
+     "building_id": "70030076172754312",
+     "components": [
+      {
+       "number": "173",
+       "street": "улица Жусупа Абдрахманова",
+       "street_id": "15763337430171930",
+       "type": "street_number"
+      }
+     ],
+     "postcode": "720016"
+    },
+    "adm_div": [
+     {
+      "id": "23",
+      "name": "Кыргызстан",
+      "type": "country"
+     },
+     {
+      "id": "70030076149164641",
+      "name": "Бишкек",
+      "type": "region"
+     },
+     {
+      "city_alias": "bishkek",
+      "flags": {
+       "is_default": true,
+       "is_region_center": true
+      },
+      "id": "15763221466054725",
+      "is_default": true,
+      "name": "Бишкек",
+      "type": "city"
+     },
+     {
+      "id": "70030076170260091",
+      "name": "Октябрьский район",
+      "type": "district"
+     }
+    ],
+    "point": {
+     "lat": 42.817004,
+     "lon": 74.596463
+    },
+    "rubrics": [
+     {
+      "alias": "kofejjni",
+      "id": "162",
+      "kind": "primary",
+      "name": "Кофейни",
+      "parent_id": "2",
+      "short_id": 162
+     }
+    ],
+    "reviews": {
+     "general_rating": 4.8,
+     "general_review_count": 118,
+     "general_review_count_with_stars": 172,
+     "is_reviewable": false,
+     "is_reviewable_on_flamp": true,
+     "items": [
+      {
+       "is_reviewable": true,
+       "tag": "2gis_reviews"
+      }
+     ],
+     "org_rating": 4.8,
+     "org_review_count": 118,
+     "org_review_count_with_stars": 172
+    },
+    "contact_groups": [
+     {
+      "contacts": [
+       {
+        "text": "+996 220‒00‒91‒68",
+        "code": "70000001118998221",
+        "print_text": "+996 220‒00‒91‒68",
+        "type": "phone",
+        "value": "+996220009168"
+       },
+       {
+        "type": "email",
+        "text": "socialcoffeeortosai@gmail.com",
+        "value": "socialcoffeeortosai@gmail.com",
+        "code": "70000001118271156"
+       },
+       {
+        "url": "https://instagram.com/socialcoffee.ortosai",
+        "text": "https://instagram.com/socialcoffee.ortosai",
+        "code": "70000001118086963",
+        "type": "instagram",
+        "value": "https://instagram.com/socialcoffee.ortosai"
+       },
+       {
+        "url": "https://wa.me/996559123913?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "text": "https://wa.me/996559123913?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "code": "70000001119485432",
+        "type": "whatsapp",
+        "value": "https://wa.me/996559123913?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A"
+       }
+      ]
+     }
+    ],
+    "org": {
+     "branch_count": 1,
+     "id": "70000001118517525",
+     "name": "Social coffee Ortosai",
+     "primary": "Social coffee Ortosai"
+    }
+   },
+   {
+    "id": "70000001039936678_434333444df5eA8d6JCH1J2JHGIIG2G432443355ed-986305698AA8I149C4689-70B004d4128J28C397639693H4IJH3IifB6fchd6585G4G2732000019H5J3H3765d5",
+    "type": "branch",
+    "name": "Rodem Coffee & Bakery, кофейня с корейской кухней",
+    "name_ex": {
+     "extension": "кофейня с корейской кухней",
+     "primary": "Rodem Coffee & Bakery"
+    },
+    "locale": "ru_KG",
+    "address_name": "улица Уметалиева, 109",
+    "address": {
+     "building_id": "15763234351088101",
+     "components": [
+      {
+       "number": "109",
+       "street": "улица Уметалиева",
+       "street_id": "15763337430171961",
+       "type": "street_number"
+      }
+     ],
+     "postcode": "720001"
+    },
+    "adm_div": [
+     {
+      "id": "23",
+      "name": "Кыргызстан",
+      "type": "country"
+     },
+     {
+      "id": "70030076149164641",
+      "name": "Бишкек",
+      "type": "region"
+     },
+     {
+      "city_alias": "bishkek",
+      "flags": {
+       "is_default": true,
+       "is_region_center": true
+      },
+      "id": "15763221466054725",
+      "is_default": true,
+      "name": "Бишкек",
+      "type": "city"
+     },
+     {
+      "id": "15763208581152775",
+      "name": "Ленинский район",
+      "type": "district"
+     }
+    ],
+    "point": {
+     "lat": 42.878697,
+     "lon": 74.581808
+    },
+    "rubrics": [
+     {
+      "alias": "kofejjni",
+      "id": "162",
+      "kind": "primary",
+      "name": "Кофейни",
+      "parent_id": "2",
+      "short_id": 162
+     },
+     {
+      "alias": "dostavka_edy",
+      "id": "1203",
+      "kind": "additional",
+      "name": "Доставка еды",
+      "parent_id": "2",
+      "short_id": 1203
+     },
+     {
+      "alias": "konditerskie_izdeliya",
+      "id": "363",
+      "kind": "additional",
+      "name": "Кондитерские изделия",
+      "parent_id": "14",
+      "short_id": 363
+     },
+     {
+      "alias": "khlebobulochnye_izdeliya",
+      "id": "544",
+      "kind": "additional",
+      "name": "Хлебобулочные изделия",
+      "parent_id": "14",
+      "short_id": 544
+     }
+    ],
+    "reviews": {
+     "general_rating": 4.8,
+     "general_review_count": 792,
+     "general_review_count_with_stars": 1675,
+     "is_reviewable": false,
+     "is_reviewable_on_flamp": true,
+     "items": [
+      {
+       "is_reviewable": true,
+       "tag": "2gis_reviews"
+      }
+     ],
+     "org_rating": 4.7,
+     "org_review_count": 792,
+     "org_review_count_with_stars": 1675
+    },
+    "contact_groups": [
+     {
+      "contacts": [
+       {
+        "text": "+996 755‒43‒31‒80",
+        "code": "70000001109935186",
+        "print_text": "+996 755‒43‒31‒80",
+        "type": "phone",
+        "value": "+996755433180"
+       },
+       {
+        "url": "https://instagram.com/rodem.bakery",
+        "text": "https://instagram.com/rodem.bakery",
+        "code": "70000001060772679",
+        "type": "instagram",
+        "value": "https://instagram.com/rodem.bakery"
+       },
+       {
+        "url": "https://wa.me/996990109107?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "text": "https://wa.me/996990109107?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "code": "70000001051878769",
+        "type": "whatsapp",
+        "value": "https://wa.me/996990109107?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A"
+       }
+      ]
+     }
+    ],
+    "org": {
+     "branch_count": 1,
+     "extension": "кофейня с корейской кухней",
+     "id": "70000001039936677",
+     "name": "Rodem Coffee & Bakery, кофейня с корейской кухней",
+     "primary": "Rodem Coffee & Bakery"
+    }
+   },
+   {
+    "id": "70000001089205349_434333444df5eA8d6JCH1J2JHGIIG2G432443355ed-986305698AA8I19951556-70B004d4128J28C397639693H4IJH3IifB6fchd6585G4G273200001AH6J3H376565",
+    "type": "branch",
+    "name": "White Night, кофейня",
+    "name_ex": {
+     "extension": "кофейня",
+     "primary": "White Night"
+    },
+    "locale": "ru_KG",
+    "address_name": "улица Орозбекова, 19",
+    "address": {
+     "building_id": "70030076127061401",
+     "building_name": "ЖК Император",
+     "components": [
+      {
+       "number": "19",
+       "street": "улица Орозбекова",
+       "street_id": "15763337430171953",
+       "type": "street_number"
+      }
+     ],
+     "postcode": "720040"
+    },
+    "adm_div": [
+     {
+      "id": "23",
+      "name": "Кыргызстан",
+      "type": "country"
+     },
+     {
+      "id": "70030076149164641",
+      "name": "Бишкек",
+      "type": "region"
+     },
+     {
+      "city_alias": "bishkek",
+      "flags": {
+       "is_default": true,
+       "is_region_center": true
+      },
+      "id": "15763221466054725",
+      "is_default": true,
+      "name": "Бишкек",
+      "type": "city"
+     },
+     {
+      "id": "15763208581152772",
+      "name": "Первомайский район",
+      "type": "district"
+     }
+    ],
+    "point": {
+     "lat": 42.868522,
+     "lon": 74.602791
+    },
+    "rubrics": [
+     {
+      "alias": "kofejjni",
+      "id": "162",
+      "kind": "primary",
+      "name": "Кофейни",
+      "parent_id": "2",
+      "short_id": 162
+     }
+    ],
+    "reviews": {
+     "general_rating": 4.9,
+     "general_review_count": 574,
+     "general_review_count_with_stars": 1449,
+     "is_reviewable": false,
+     "is_reviewable_on_flamp": true,
+     "items": [
+      {
+       "is_reviewable": true,
+       "tag": "2gis_reviews"
+      }
+     ],
+     "org_rating": 4.6,
+     "org_review_count": 930,
+     "org_review_count_with_stars": 2197
+    },
+    "contact_groups": [
+     {
+      "contacts": [
+       {
+        "type": "email",
+        "text": "whitenightkg@gmail.com",
+        "value": "whitenightkg@gmail.com",
+        "code": "70000001089651156"
+       },
+       {
+        "url": "https://instagram.com/whitenight.kg",
+        "text": "https://instagram.com/whitenight.kg",
+        "code": "70000001110558840",
+        "type": "instagram",
+        "value": "https://instagram.com/whitenight.kg"
+       }
+      ]
+     },
+     {
+      "contacts": [
+       {
+        "text": "+996 558‒39‒95‒21",
+        "code": "70000001116591280",
+        "print_text": "+996 558‒39‒95‒21",
+        "type": "phone",
+        "value": "+996558399521"
+       }
+      ]
+     }
+    ],
+    "org": {
+     "branch_count": 5,
+     "extension": "кофейня",
+     "id": "70000001089205348",
+     "name": "White Night, кофейня",
+     "primary": "White Night"
+    }
+   },
+   {
+    "id": "70000001112556138_434333444df5eA8d6JCH1J2JHGIIG2G432443355ed-986305698AA8I22286635-70B004d4128J28C397639693H4IJH3IifB6fchd6585G4G2732000019H7J3H37653A",
+    "type": "branch",
+    "name": "Kibas, кофейня",
+    "name_ex": {
+     "extension": "кофейня",
+     "primary": "Kibas"
+    },
+    "locale": "ru_KG",
+    "address_name": "улица Панфилова, 53",
+    "address": {
+     "building_id": "70030076247939423",
+     "components": [
+      {
+       "number": "53",
+       "street": "улица Панфилова",
+       "street_id": "15763337430181261",
+       "type": "street_number"
+      }
+     ],
+     "postcode": "720005"
+    },
+    "adm_div": [
+     {
+      "id": "23",
+      "name": "Кыргызстан",
+      "type": "country"
+     },
+     {
+      "id": "70030076149164641",
+      "name": "Бишкек",
+      "type": "region"
+     },
+     {
+      "city_alias": "bishkek",
+      "flags": {
+       "is_default": true,
+       "is_region_center": true
+      },
+      "id": "15763221466054725",
+      "is_default": true,
+      "name": "Бишкек",
+      "type": "city"
+     },
+     {
+      "id": "15763208581152772",
+      "name": "Первомайский район",
+      "type": "district"
+     }
+    ],
+    "point": {
+     "lat": 42.853559,
+     "lon": 74.599884
+    },
+    "rubrics": [
+     {
+      "alias": "kofejjni",
+      "id": "162",
+      "kind": "primary",
+      "name": "Кофейни",
+      "parent_id": "2",
+      "short_id": 162
+     }
+    ],
+    "reviews": {
+     "general_rating": 4.5,
+     "general_review_count": 29,
+     "general_review_count_with_stars": 46,
+     "is_reviewable": false,
+     "is_reviewable_on_flamp": true,
+     "items": [
+      {
+       "is_reviewable": true,
+       "tag": "2gis_reviews"
+      }
+     ],
+     "org_rating": 4.7,
+     "org_review_count": 78,
+     "org_review_count_with_stars": 134
+    },
+    "contact_groups": [
+     {
+      "contacts": [
+       {
+        "text": "+996 558‒39‒91‒45",
+        "code": "70000001119037704",
+        "print_text": "+996 558‒39‒91‒45",
+        "type": "phone",
+        "value": "+996558399145"
+       },
+       {
+        "url": "https://instagram.com/kibas_coffee_bishkek",
+        "text": "https://instagram.com/kibas_coffee_bishkek",
+        "code": "70000001112556140",
+        "type": "instagram",
+        "value": "https://instagram.com/kibas_coffee_bishkek"
+       },
+       {
+        "url": "https://wa.me/996557775573?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "text": "https://wa.me/996557775573?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "code": "70000001112556141",
+        "type": "whatsapp",
+        "value": "https://wa.me/996557775573?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A"
+       }
+      ]
+     }
+    ],
+    "org": {
+     "branch_count": 2,
+     "extension": "отель",
+     "id": "70000001112556108",
+     "name": "Kibas, отель",
+     "primary": "Kibas"
+    }
+   },
+   {
+    "id": "70000001110028815_434333444df5eA8d6JCH1J2JHGIIG2G432443355ed-986305698AA8I220338A3-70B004d4128J28C397639693H4IJH3IifB6fchd6585G4G2732000016H8J3H376552",
+    "type": "branch",
+    "name": "Zerno, кофейня-гастролавка",
+    "name_ex": {
+     "extension": "кофейня-гастролавка",
+     "primary": "Zerno",
+     "short_name": "Zerno"
+    },
+    "locale": "ru_KG",
+    "address_name": "проспект Аалы Токомбаева, 55",
+    "address": {
+     "building_id": "15763234351161583",
+     "components": [
+      {
+       "number": "55",
+       "street": "проспект Аалы Токомбаева",
+       "street_id": "15763337430172913",
+       "type": "street_number"
+      }
+     ],
+     "postcode": "720028"
+    },
+    "adm_div": [
+     {
+      "id": "23",
+      "name": "Кыргызстан",
+      "type": "country"
+     },
+     {
+      "id": "70030076149164641",
+      "name": "Бишкек",
+      "type": "region"
+     },
+     {
+      "city_alias": "bishkek",
+      "flags": {
+       "is_default": true,
+       "is_region_center": true
+      },
+      "id": "15763221466054725",
+      "is_default": true,
+      "name": "Бишкек",
+      "type": "city"
+     },
+     {
+      "id": "70030076170260091",
+      "name": "Октябрьский район",
+      "type": "district"
+     },
+     {
+      "detailed_subtype": "microdistrict",
+      "id": "15763260120760331",
+      "name": "7-й м-н",
+      "type": "living_area"
+     }
+    ],
+    "point": {
+     "lat": 42.823827,
+     "lon": 74.615706
+    },
+    "rubrics": [
+     {
+      "alias": "kofejjni",
+      "id": "162",
+      "kind": "primary",
+      "name": "Кофейни",
+      "parent_id": "2",
+      "short_id": 162
+     }
+    ],
+    "reviews": {
+     "general_rating": 4.8,
+     "general_review_count": 261,
+     "general_review_count_with_stars": 432,
+     "is_reviewable": false,
+     "is_reviewable_on_flamp": true,
+     "items": [
+      {
+       "is_reviewable": true,
+       "tag": "2gis_reviews"
+      }
+     ],
+     "org_rating": 4.3,
+     "org_review_count": 2034,
+     "org_review_count_with_stars": 4579
+    },
+    "contact_groups": [
+     {
+      "contacts": [
+       {
+        "text": "+996 501‒60‒96‒90",
+        "code": "70000001110028846",
+        "print_text": "+996 501‒60‒96‒90",
+        "type": "phone",
+        "value": "+996501609690"
+       },
+       {
+        "url": "https://instagram.com/zerno.coffeeshop",
+        "text": "https://instagram.com/zerno.coffeeshop",
+        "code": "70000001110278965",
+        "type": "instagram",
+        "value": "https://instagram.com/zerno.coffeeshop"
+       },
+       {
+        "url": "https://wa.me/996501609690?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "text": "https://wa.me/996501609690?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "code": "70000001110028847",
+        "type": "whatsapp",
+        "value": "https://wa.me/996501609690?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A"
+       }
+      ]
+     }
+    ],
+    "org": {
+     "branch_count": 11,
+     "id": "70000001057692092",
+     "name": "Zerno",
+     "primary": "Zerno"
+    }
+   },
+   {
+    "id": "70000001104296715_434333444df5eA8d6JCH1J2JHGIIG2G432443355ed-986305698AA8I2145A693-70B004d4128J28C397639693H4IJH3IifB6fchd6585G4G2732000016H9J3H3765f5",
+    "type": "branch",
+    "name": "Pavlova, кофейня",
+    "name_ex": {
+     "extension": "кофейня",
+     "primary": "Pavlova"
+    },
+    "locale": "ru_KG",
+    "address_name": "улица Жусупа Абдрахманова, 218",
+    "address": {
+     "building_id": "15763234350969921",
+     "building_name": "Baytik Tower",
+     "components": [
+      {
+       "number": "218",
+       "street": "улица Жусупа Абдрахманова",
+       "street_id": "15763337430171930",
+       "type": "street_number"
+      }
+     ],
+     "postcode": "720005"
+    },
+    "adm_div": [
+     {
+      "id": "23",
+      "name": "Кыргызстан",
+      "type": "country"
+     },
+     {
+      "id": "70030076149164641",
+      "name": "Бишкек",
+      "type": "region"
+     },
+     {
+      "city_alias": "bishkek",
+      "flags": {
+       "is_default": true,
+       "is_region_center": true
+      },
+      "id": "15763221466054725",
+      "is_default": true,
+      "name": "Бишкек",
+      "type": "city"
+     },
+     {
+      "id": "15763208581152772",
+      "name": "Первомайский район",
+      "type": "district"
+     }
+    ],
+    "point": {
+     "lat": 42.854119,
+     "lon": 74.609297
+    },
+    "rubrics": [
+     {
+      "alias": "kofejjni",
+      "id": "162",
+      "kind": "primary",
+      "name": "Кофейни",
+      "parent_id": "2",
+      "short_id": 162
+     }
+    ],
+    "reviews": {
+     "general_rating": 4.8,
+     "general_review_count": 322,
+     "general_review_count_with_stars": 531,
+     "is_reviewable": false,
+     "is_reviewable_on_flamp": true,
+     "items": [
+      {
+       "is_reviewable": true,
+       "tag": "2gis_reviews"
+      }
+     ],
+     "org_rating": 4.7,
+     "org_review_count": 392,
+     "org_review_count_with_stars": 652
+    },
+    "contact_groups": [
+     {
+      "contacts": [
+       {
+        "text": "+996 558‒39‒85‒27",
+        "code": "70000001114720801",
+        "print_text": "+996 558‒39‒85‒27",
+        "type": "phone",
+        "value": "+996558398527"
+       }
+      ]
+     },
+     {
+      "contacts": [
+       {
+        "url": "https://instagram.com/pavlova.bishkek",
+        "text": "https://instagram.com/pavlova.bishkek",
+        "code": "70000001104297488",
+        "type": "instagram",
+        "value": "https://instagram.com/pavlova.bishkek"
+       },
+       {
+        "url": "https://wa.me/996990999924?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "text": "https://wa.me/996990999924?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "code": "70000001104296717",
+        "type": "whatsapp",
+        "value": "https://wa.me/996990999924?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A"
+       },
+       {
+        "url": "https://t.me/+996990999924",
+        "text": "https://t.me/+996990999924",
+        "code": "70000001104473400",
+        "type": "telegram",
+        "value": "https://t.me/+996990999924"
+       }
+      ]
+     }
+    ],
+    "org": {
+     "branch_count": 2,
+     "extension": "кофейня",
+     "id": "70000001104296714",
+     "name": "Pavlova, кофейня",
+     "primary": "Pavlova"
+    }
+   },
+   {
+    "id": "70000001044704640_434333444df5eA8d6JCH1J2JHGIIGH1J32443355ed-986305698AA8I154A1486-70B004d4128J28C3976396914I4JHJ2ifB6fchd6585G4G2732000011HAJ3H3315051A",
+    "type": "branch",
+    "name": "Cooksoo, кафе паназиатской кухни",
+    "name_ex": {
+     "extension": "кафе паназиатской кухни",
+     "primary": "Cooksoo",
+     "short_name": "Cooksoo"
+    },
+    "locale": "ru_KG",
+    "address_name": "Киевская улица, 71",
+    "address": {
+     "building_id": "15763234351094263",
+     "components": [
+      {
+       "number": "71",
+       "street": "Киевская улица",
+       "street_id": "15763337430171691",
+       "type": "street_number"
+      }
+     ],
+     "postcode": "720040"
+    },
+    "adm_div": [
+     {
+      "id": "23",
+      "name": "Кыргызстан",
+      "type": "country"
+     },
+     {
+      "id": "70030076149164641",
+      "name": "Бишкек",
+      "type": "region"
+     },
+     {
+      "city_alias": "bishkek",
+      "flags": {
+       "is_default": true,
+       "is_region_center": true
+      },
+      "id": "15763221466054725",
+      "is_default": true,
+      "name": "Бишкек",
+      "type": "city"
+     },
+     {
+      "id": "15763208581152772",
+      "name": "Первомайский район",
+      "type": "district"
+     }
+    ],
+    "point": {
+     "lat": 42.874888,
+     "lon": 74.604879
+    },
+    "rubrics": [
+     {
+      "alias": "dostavka_edy",
+      "id": "1203",
+      "kind": "additional",
+      "name": "Доставка еды",
+      "parent_id": "2",
+      "short_id": 1203
+     },
+     {
+      "alias": "sushi_bary",
+      "id": "15791",
+      "kind": "primary",
+      "name": "Суши-бары",
+      "parent_id": "2",
+      "short_id": 15791
+     },
+     {
+      "alias": "bezalkogolnye_napitki",
+      "id": "361",
+      "kind": "additional",
+      "name": "Безалкогольные напитки",
+      "parent_id": "14",
+      "short_id": 361
+     },
+     {
+      "alias": "kafe",
+      "id": "161",
+      "kind": "additional",
+      "name": "Кафе",
+      "parent_id": "2",
+      "short_id": 161
+     }
+    ],
+    "reviews": {
+     "general_rating": 4.9,
+     "general_review_count": 1285,
+     "general_review_count_with_stars": 3178,
+     "is_reviewable": false,
+     "is_reviewable_on_flamp": true,
+     "items": [
+      {
+       "is_reviewable": true,
+       "tag": "2gis_reviews"
+      }
+     ],
+     "org_rating": 4.8,
+     "org_review_count": 2601,
+     "org_review_count_with_stars": 5842
+    },
+    "contact_groups": [
+     {
+      "contacts": [
+       {
+        "url": "http://cooksoo.kamiqr.com/menu/delivery?utm_media=qr",
+        "text": "cooksoo.kamiqr.com/menu/delivery?utm_media=qr",
+        "code": "70000001082871948",
+        "type": "website",
+        "value": "http://link.2gis.ru/1.2/290B0A91/online/20261101/project112/70000001044704640/null/434333444df5eA8d6JCH1J3JHGIIGH1J32443355ed-986305698AA8I154A1486-70B004d4128J28C3976396914I4JHJ6ifB6fchd6585G4G2732000011HAJ3H33150589?http://cooksoo.kamiqr.com/menu/delivery?utm_media=qr"
+       },
+       {
+        "type": "email",
+        "text": "cooksoo2811@gmail.com",
+        "value": "cooksoo2811@gmail.com",
+        "code": "70000001067136312"
+       },
+       {
+        "url": "https://youtube.com/@COOKSOOKG",
+        "text": "https://youtube.com/@COOKSOOKG",
+        "code": "70000001110586170",
+        "type": "youtube",
+        "value": "https://youtube.com/@COOKSOOKG"
+       },
+       {
+        "url": "https://instagram.com/cooksoo",
+        "text": "https://instagram.com/cooksoo",
+        "code": "70000001059642879",
+        "type": "instagram",
+        "value": "https://instagram.com/cooksoo"
+       }
+      ]
+     },
+     {
+      "contacts": [
+       {
+        "text": "+996 770‒00‒42‒76",
+        "code": "70000001105330316",
+        "print_text": "+996 770‒00‒42‒76",
+        "type": "phone",
+        "value": "+996770004276"
+       },
+       {
+        "url": "https://wa.me/996501865566?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "text": "https://wa.me/996501865566?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "code": "70000001089183973",
+        "type": "whatsapp",
+        "value": "https://wa.me/996501865566?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A"
+       }
+      ]
+     }
+    ],
+    "org": {
+     "branch_count": 2,
+     "extension": "кафе паназиатской кухни",
+     "id": "70000001021611495",
+     "name": "Cooksoo, кафе паназиатской кухни",
+     "primary": "Cooksoo"
+    }
+   },
+   {
+    "id": "70000001081207523_434333444df5eA8d6JCH1J2JHGIIGH1J32443355ed-986305698AA8I19151774-70B004d4128J28C3976396914I4JHJ2ifB6fchd6585G4G2732000014HBJ3H3315052A",
+    "type": "branch",
+    "name": "Emi, пекарня",
+    "name_ex": {
+     "extension": "пекарня",
+     "primary": "Emi"
+    },
+    "locale": "ru_KG",
+    "address_name": "улица Исхака Раззакова, 29",
+    "address": {
+     "building_id": "70030076738552563",
+     "components": [
+      {
+       "number": "29",
+       "street": "улица Исхака Раззакова",
+       "street_id": "15763337430172178",
+       "type": "street_number"
+      }
+     ],
+     "postcode": "720040"
+    },
+    "adm_div": [
+     {
+      "id": "23",
+      "name": "Кыргызстан",
+      "type": "country"
+     },
+     {
+      "id": "70030076149164641",
+      "name": "Бишкек",
+      "type": "region"
+     },
+     {
+      "city_alias": "bishkek",
+      "flags": {
+       "is_default": true,
+       "is_region_center": true
+      },
+      "id": "15763221466054725",
+      "is_default": true,
+      "name": "Бишкек",
+      "type": "city"
+     },
+     {
+      "id": "15763208581152772",
+      "name": "Первомайский район",
+      "type": "district"
+     }
+    ],
+    "point": {
+     "lat": 42.870034,
+     "lon": 74.604305
+    },
+    "rubrics": [
+     {
+      "alias": "dostavka_edy",
+      "id": "1203",
+      "kind": "additional",
+      "name": "Доставка еды",
+      "parent_id": "2",
+      "short_id": 1203
+     },
+     {
+      "alias": "konditerskie_izdeliya",
+      "id": "363",
+      "kind": "primary",
+      "name": "Кондитерские изделия",
+      "parent_id": "14",
+      "short_id": 363
+     },
+     {
+      "alias": "pekarni",
+      "id": "111594",
+      "kind": "additional",
+      "name": "Пекарни",
+      "parent_id": "2",
+      "short_id": 111594
+     },
+     {
+      "alias": "kafe_konditerskie",
+      "id": "112658",
+      "kind": "additional",
+      "name": "Кафе-кондитерские",
+      "parent_id": "2",
+      "short_id": 112658
+     }
+    ],
+    "reviews": {
+     "general_rating": 4.9,
+     "general_review_count": 419,
+     "general_review_count_with_stars": 1205,
+     "is_reviewable": false,
+     "is_reviewable_on_flamp": true,
+     "items": [
+      {
+       "is_reviewable": true,
+       "tag": "2gis_reviews"
+      }
+     ],
+     "org_rating": 4.7,
+     "org_review_count": 419,
+     "org_review_count_with_stars": 1205
+    },
+    "contact_groups": [
+     {
+      "contacts": [
+       {
+        "text": "+996 770‒00‒47‒03",
+        "code": "70000001117523827",
+        "print_text": "+996 770‒00‒47‒03",
+        "type": "phone",
+        "value": "+996770004703"
+       },
+       {
+        "url": "https://instagram.com/emi.gastro.kg",
+        "text": "https://instagram.com/emi.gastro.kg",
+        "code": "70000001089864219",
+        "type": "instagram",
+        "value": "https://instagram.com/emi.gastro.kg"
+       },
+       {
+        "url": "https://wa.me/996222199199?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "text": "https://wa.me/996222199199?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "code": "70000001081210154",
+        "type": "whatsapp",
+        "value": "https://wa.me/996222199199?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A"
+       }
+      ]
+     }
+    ],
+    "org": {
+     "branch_count": 1,
+     "extension": "пекарня",
+     "id": "70000001081207522",
+     "name": "Emi, пекарня",
+     "primary": "Emi"
+    }
+   },
+   {
+    "id": "70000001030353732_434333444df5eA8d6JCH1J2JHGIIG1G432443355ed-986305698AA8I14066395-70B004d4128J28C397639693H4IJH3IifB6fchd6585G4G2732000013HCJ2H37650A",
+    "type": "branch",
+    "name": "Бублик, кофейня",
+    "name_ex": {
+     "extension": "кофейня",
+     "primary": "Бублик"
+    },
+    "locale": "ru_KG",
+    "address_name": "улица Жоомарта Боконбаева, 103",
+    "address": {
+     "building_id": "15763234351108277",
+     "building_name": "ЖК Триумф-Стиль",
+     "components": [
+      {
+       "number": "103",
+       "street": "улица Жоомарта Боконбаева",
+       "street_id": "15763337430171658",
+       "type": "street_number"
+      }
+     ],
+     "postcode": "720040"
+    },
+    "adm_div": [
+     {
+      "id": "23",
+      "name": "Кыргызстан",
+      "type": "country"
+     },
+     {
+      "id": "70030076149164641",
+      "name": "Бишкек",
+      "type": "region"
+     },
+     {
+      "city_alias": "bishkek",
+      "flags": {
+       "is_default": true,
+       "is_region_center": true
+      },
+      "id": "15763221466054725",
+      "is_default": true,
+      "name": "Бишкек",
+      "type": "city"
+     },
+     {
+      "id": "15763208581152772",
+      "name": "Первомайский район",
+      "type": "district"
+     }
+    ],
+    "point": {
+     "lat": 42.867032,
+     "lon": 74.607933
+    },
+    "rubrics": [
+     {
+      "alias": "kofejjni",
+      "id": "162",
+      "kind": "primary",
+      "name": "Кофейни",
+      "parent_id": "2",
+      "short_id": 162
+     }
+    ],
+    "reviews": {
+     "general_rating": 4.7,
+     "general_review_count": 959,
+     "general_review_count_with_stars": 2256,
+     "is_reviewable": false,
+     "is_reviewable_on_flamp": true,
+     "items": [
+      {
+       "is_reviewable": true,
+       "tag": "2gis_reviews"
+      }
+     ],
+     "org_rating": 4.5,
+     "org_review_count": 5578,
+     "org_review_count_with_stars": 13854
+    },
+    "contact_groups": [
+     {
+      "contacts": [
+       {
+        "url": "https://instagram.com/ya_booblik",
+        "text": "https://instagram.com/ya_booblik",
+        "code": "70000001020991810",
+        "type": "instagram",
+        "value": "https://instagram.com/ya_booblik"
+       },
+       {
+        "url": "https://facebook.com/yabooblik",
+        "text": "https://facebook.com/yabooblik",
+        "code": "70000001020991809",
+        "type": "facebook",
+        "value": "https://facebook.com/yabooblik"
+       },
+       {
+        "url": "https://twitter.com/ya_booblik",
+        "text": "https://twitter.com/ya_booblik",
+        "code": "70000001045721065",
+        "type": "twitter",
+        "value": "https://twitter.com/ya_booblik"
+       }
+      ]
+     },
+     {
+      "contacts": [
+       {
+        "text": "+996 500‒78‒87‒88",
+        "code": "70000001030353733",
+        "print_text": "+996 500‒78‒87‒88",
+        "type": "phone",
+        "value": "+996500788788"
+       },
+       {
+        "url": "https://wa.me/996500788788?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "text": "https://wa.me/996500788788?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A",
+        "code": "70000001104546240",
+        "type": "whatsapp",
+        "value": "https://wa.me/996500788788?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%0A%0A%D0%9F%D0%B8%D1%88%D1%83%20%D0%B8%D0%B7%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F%202%D0%93%D0%98%D0%A1.%0A%0A"
+       }
+      ]
+     }
+    ],
+    "org": {
+     "branch_count": 9,
+     "extension": "кофейня",
+     "id": "70000001020095175",
+     "name": "Бублик, кофейня",
+     "primary": "Бублик"
+    }
+   }
+  ]
+ }
+}
