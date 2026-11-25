@@ -38,4 +38,30 @@ docker compose down       # остановить (данные сохраняю�
 - Evolution/Postgres/Redis: тома Docker (видны в Docker Desktop → Volumes).
 
 ## Версии
-Evolution закреплён на `v2.3.8` (последняя стабильная на момент настройки). n8n — `latest`.
+Evolution закреплён на `v2.3.8` (последняя стабильная на момент настройки). n8n — `2.49.5`.
+
+## Восстановление n8n
+Если папка `docker/data/n8n` потерялась или n8n поставлен заново, сценарии нужно загрузить обратно из репозитория (папка `n8n/workflows/`: `evolution-webhook.json` и `wa-connect.json`).
+
+Способ через браузер (проще всего):
+1. Открой http://localhost:5678 и войди (логин и пароль — в сейфе: `AUTORASSYLKA_N8N_EMAIL`, `AUTORASSYLKA_N8N_PASSWORD`).
+2. Workflows → меню «⋯» рядом с кнопкой создания → **Import from file**.
+3. Выбери файл, повтори для второго.
+4. Открой каждый сценарий и переключи тумблер **Active** в положение «включено». **Оба сценария должны быть Active**, иначе рассылка и подключение WhatsApp не заработают.
+
+Внимание: импорт поверх уже работающих сценариев создаёт копии или перезаписывает их — делай это только при восстановлении.
+
+(Через командную строку тоже можно: команда `n8n import:workflow --input=<файл>` в этой версии n8n есть, но файл нужно сначала скопировать в контейнер, и сценарии после неё остаются выключенными. Проще пользоваться браузером.)
+
+## Что должно быть в docker/.env
+Файл `docker/.env` не хранится в Git. Если его нет — создай по шаблону `docker/.env.example` и заполни 5 переменных:
+
+| Переменная | Откуда значение |
+|---|---|
+| `EVOLUTION_API_KEY` | сейф: `AUTORASSYLKA_EVOLUTION_API_KEY` |
+| `N8N_ENCRYPTION_KEY` | сейф: `AUTORASSYLKA_N8N_ENCRYPTION_KEY` (менять нельзя) |
+| `EVO_DB_PASSWORD` | сейф: `AUTORASSYLKA_EVO_DB_PASSWORD` |
+| `SUPABASE_URL` | `NEXT_PUBLIC_SUPABASE_URL` из `.env.local` проекта |
+| `SUPABASE_SERVICE_ROLE_KEY` | `SUPABASE_SERVICE_ROLE_KEY` из `.env.local` проекта |
+
+После правки `.env` примени: `docker compose up -d`.

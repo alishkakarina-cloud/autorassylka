@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import type { Database } from "@/lib/supabase/types";
 
@@ -38,6 +39,7 @@ export async function getCurrentProfile(): Promise<Profile | null> {
 
 /** Охранник для серверных страниц, server actions и route handlers: вызывать первым делом. */
 export async function requireAccess(opts?: { admin?: boolean }): Promise<Profile> {
+  await connection();
   const profile = await getCurrentProfile();
   const decision = guardDecision(profile, new Date(), opts?.admin ?? false);
   if (decision !== "ok") redirect(decision);

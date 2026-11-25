@@ -47,10 +47,12 @@ export async function createTestUser(
     return data.user.id;
   });
 
-  if (role === "admin") {
-    const { error: e } = await admin.from("profiles").update({ role: "admin" }).eq("id", id);
-    if (e) throw e;
-  }
+  // новые профили создаются закрытыми (is_blocked = true) — открываем тестового пользователя
+  const { error: e } = await admin
+    .from("profiles")
+    .update(role === "admin" ? { role: "admin", is_blocked: false } : { is_blocked: false })
+    .eq("id", id);
+  if (e) throw e;
 
   const client = createClient(url, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },

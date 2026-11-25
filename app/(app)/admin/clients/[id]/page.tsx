@@ -20,7 +20,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`Не удалось загрузить клиента: ${error.message}`);
-  if (!c) notFound();
+  if (!c || c.role !== "client") notFound();
 
   return (
     <main className="mx-auto max-w-xl p-4 sm:p-8">

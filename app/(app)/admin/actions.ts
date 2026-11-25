@@ -46,7 +46,7 @@ export async function createClient(input: unknown): Promise<CreateResult> {
 
   const { data: updated, error: upErr } = await admin
     .from("profiles")
-    .update({ ...rest, access_until: normalizeUntil(access_until) })
+    .update({ ...rest, access_until: normalizeUntil(access_until), is_blocked: false })
     .eq("id", data.user.id)
     .select("id");
   if (upErr || !updated?.length) {
