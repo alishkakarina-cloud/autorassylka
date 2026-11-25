@@ -25,6 +25,8 @@ export interface DgisSearchOpts {
   country: 'KG' | 'KZ';
   limit: number;
   shouldStop: () => Promise<boolean>;
+  /** Сколько мест собрано на данный момент (для живого счётчика). */
+  onProgress?: (n: number) => void;
   /** Отладка: сырой JSON каждого ответа карточки (items/byid). */
   onRaw?: (json: unknown) => void;
 }
@@ -132,6 +134,7 @@ async function runSession(opts: DgisSearchOpts, slug: string): Promise<RawPlace[
             skips.ok();
             if (opts.onRaw) opts.onRaw(JSON.parse(text));
             for (const p of out.places) if (!found.has(p.sourceId)) found.set(p.sourceId, p);
+            opts.onProgress?.(found.size);
           }
         }
         if (blocked) throw new Error(BLOCKED_MSG);

@@ -18,11 +18,19 @@ export function searchStatusLabel(status: string): string {
   return LABELS[status as SearchStatus] ?? status;
 }
 
-export type SearchHint = "scraper-unavailable" | null;
+/** Сборщик не отвечает, если поиск стоит в очереди дольше этого. */
+export const SEARCH_UNAVAILABLE_MS = 40 * 60 * 1000;
+
+/** Instagram пока не подключён администратором (сессии у сборщика нет) — чекбокс в форме выключен. */
+export const INSTAGRAM_ENABLED = false;
+
+export type SearchHint = "waiting" | "scraper-unavailable" | null;
 
 export function searchHint(row: Pick<SearchRow, "status" | "created_at">, now: Date): SearchHint {
   if (row.status !== "queued" || !row.created_at) return null;
-  return now.getTime() - new Date(row.created_at).getTime() > SEARCH_QUEUED_TIMEOUT_MS ? "scraper-unavailable" : null;
+  const age = now.getTime() - new Date(row.created_at).getTime();
+  if (age > SEARCH_UNAVAILABLE_MS) return "scraper-unavailable";
+  return age > SEARCH_QUEUED_TIMEOUT_MS ? "waiting" : null;
 }
 
 export const SOURCE_LABELS: Record<string, string> = {

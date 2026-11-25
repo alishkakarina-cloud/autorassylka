@@ -17,7 +17,6 @@ services:
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
       - EVOLUTION_API_KEY=${EVOLUTION_API_KEY}
       - EVOLUTION_URL=http://evolution:8080
-      - N8N_CONCURRENCY_PRODUCTION_LIMIT=1
     volumes:
       - ./data/n8n:/home/node/.n8n
     networks: [rassylka]
@@ -81,6 +80,7 @@ services:
       - SUPABASE_URL=${SUPABASE_URL}
       - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
       - IG_SESSIONID=${IG_SESSIONID:-}
+      - DEBUG_ROUTES=${DEBUG_ROUTES:-0}
       - TZ=Asia/Bishkek
     shm_size: 1gb
     healthcheck:

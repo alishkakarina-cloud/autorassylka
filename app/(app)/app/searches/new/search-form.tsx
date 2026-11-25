@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { triToBool, type Tri } from "@/lib/search";
+import { INSTAGRAM_ENABLED, triToBool, type Tri } from "@/lib/search";
 import { COUNTRIES, TWOGIS_COUNTRIES } from "@/lib/validation/search";
 import { createSearch } from "../actions";
 
@@ -67,7 +67,7 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const sources = [google && "google", useTwogis && "2gis", instagram && "instagram"].filter(Boolean) as string[];
+    const sources = [google && "google", useTwogis && "2gis", INSTAGRAM_ENABLED && instagram && "instagram"].filter(Boolean) as string[];
     const filters: Record<string, number | boolean> = {};
     if (ratingMin) filters.ratingMin = Number(ratingMin);
     if (ratingMax) filters.ratingMax = Number(ratingMax);
@@ -157,8 +157,15 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
           {!twogisOk && <span className="text-muted-foreground">2ГИС — только Кыргызстан и Казахстан</span>}
         </label>
         <label className="flex min-h-6 items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4" checked={instagram} onChange={(e) => setInstagram(e.target.checked)} />
+          <input
+            type="checkbox"
+            className="size-4"
+            checked={INSTAGRAM_ENABLED && instagram}
+            disabled={!INSTAGRAM_ENABLED}
+            onChange={(e) => setInstagram(e.target.checked)}
+          />
           дополнить данными из Instagram
+          {!INSTAGRAM_ENABLED && <span className="text-muted-foreground">Скоро: подключается администратором</span>}
         </label>
       </fieldset>
 
@@ -212,7 +219,7 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
           type="number"
           inputMode="numeric"
           min={1}
-          max={1000}
+          max={200}
           value={maxLeads}
           onChange={(e) => setMaxLeads(e.target.value)}
           required

@@ -44,7 +44,7 @@ export const searchSchema = z
     city: z.string().trim().min(1, "Укажите город").max(100, "Город — не длиннее 100 символов"),
     sources: z.array(z.enum(["google", "2gis", "instagram"])).min(1, "Выберите источник"),
     filters: filtersSchema,
-    max_leads: z.number().int("Лимит — целое число").min(1, "Лимит — от 1").max(1000, "Лимит — не больше 1000"),
+    max_leads: z.number().int("Лимит — целое число").min(1, "Лимит — от 1").max(200, "Лимит — не больше 200"),
   })
   .superRefine((v, ctx) => {
     if (!v.sources.includes("google") && !v.sources.includes("2gis")) {

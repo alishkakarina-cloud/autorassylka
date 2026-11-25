@@ -53,7 +53,11 @@ export function mergePlacesIndexed(places: Place[]): { places: Place[]; groupOf:
     }
     return i;
   };
-  const seen = new Map<string, number>();
+  const seen = new Map<string, number[]>();
+  // Те же правила, что в db.upsertBusinesses: у обеих сторон разные id места в одной колонке — разные карточки.
+  const compatible = (a: Place, b: Place) =>
+    !(a.googlePlaceId && b.googlePlaceId && a.googlePlaceId !== b.googlePlaceId) &&
+    !(a.dgisId && b.dgisId && a.dgisId !== b.dgisId);
   const byName = new Map<string, number[]>();
   places.forEach((p, i) => {
     for (const k of keys(p)) {
@@ -67,9 +71,10 @@ export function mergePlacesIndexed(places: Place[]): { places: Place[]; groupOf:
         byName.set(k, bucket);
         continue;
       }
-      const j = seen.get(k);
-      if (j === undefined) seen.set(k, i);
-      else parent[find(i)] = find(j);
+      const bucket = seen.get(k) ?? [];
+      for (const j of bucket) if (compatible(p, places[j])) parent[find(i)] = find(j);
+      bucket.push(i);
+      seen.set(k, bucket);
     }
   });
   const groups = new Map<number, Place>();

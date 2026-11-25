@@ -4,7 +4,7 @@ import { searchGoogle } from './sources/google';
 import { enrichFromWebsite } from './enrich/website';
 import { createInstagramClient } from './enrich/instagram';
 import { runSearch, type RunDeps } from './runner';
-import { loadSearch } from './db';
+import { loadSearch, failRunningSearches } from './db';
 
 interface DgisBody {
   niche?: string;
@@ -29,9 +29,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const runningSearches = new Set<string>();
 
 export function buildServer(opts: { runDeps?: RunDeps } = {}) {
+  const debugRoutes = process.env.DEBUG_ROUTES === '1';
   const app = Fastify({ logger: true });
   app.get('/health', async () => ({ ok: true }));
 
+  // Отладочные маршруты — только при DEBUG_ROUTES=1.
+  if (debugRoutes) {
   // Отладка и smoke: прямой сбор из 2ГИС.
   app.post<{ Body: DgisBody }>('/debug/dgis', async (req, reply) => {
     const { niche, city, country = 'KG', limit = 20 } = req.body ?? {};
@@ -87,6 +90,7 @@ export function buildServer(opts: { runDeps?: RunDeps } = {}) {
       instagram: instagram !== undefined ? await createInstagramClient().enrich(instagram as string) : null,
     };
   });
+  }
 
   // Задание от n8n: запустить поиск, который n8n уже перевёл в running. Отвечаем сразу (202),
   // сбор идёт в фоне и сам пишет итог в searches (долгий запрос n8n не выдержал бы).
@@ -118,6 +122,10 @@ export function buildServer(opts: { runDeps?: RunDeps } = {}) {
 
 const entry = process.argv[1]?.replace(/\\/g, '/').split('/').pop();
 if (entry && import.meta.url.endsWith('/' + entry)) {
+  // Процесс один: всё, что числилось running, прервано перезапуском.
+  failRunningSearches('Сбор прерван: сборщик перезапускался')
+    .then((n) => n && console.log(`[startup] помечено прерванными поисков: ${n}`))
+    .catch((e) => console.error('[startup] failRunningSearches', e));
   buildServer()
     .listen({ port: 8090, host: '0.0.0.0' })
     .catch((e) => {

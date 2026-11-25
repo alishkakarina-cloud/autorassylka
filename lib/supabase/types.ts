@@ -244,6 +244,7 @@ export type Database = {
           filters: Json
           finished_at: string | null
           found_count: number
+          heartbeat_at: string | null
           id: string
           max_leads: number
           niche: string
@@ -264,6 +265,7 @@ export type Database = {
           filters?: Json
           finished_at?: string | null
           found_count?: number
+          heartbeat_at?: string | null
           id?: string
           max_leads: number
           niche: string
@@ -284,6 +286,7 @@ export type Database = {
           filters?: Json
           finished_at?: string | null
           found_count?: number
+          heartbeat_at?: string | null
           id?: string
           max_leads?: number
           niche?: string
@@ -407,6 +410,36 @@ export type Database = {
       }
     }
     Functions: {
+      claim_next_search: {
+        Args: never
+        Returns: {
+          added_count: number
+          cancel_requested: boolean
+          city: string
+          claimed_at: string | null
+          country: string
+          created_at: string
+          error: string | null
+          filters: Json
+          finished_at: string | null
+          found_count: number
+          heartbeat_at: string | null
+          id: string
+          max_leads: number
+          niche: string
+          note: string | null
+          owner_id: string
+          sources: string[]
+          started_at: string | null
+          status: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "searches"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       has_access: { Args: never; Returns: boolean }
       has_lead_for_business: { Args: { p_business: string }; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }

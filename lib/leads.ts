@@ -89,6 +89,8 @@ function cell(value: string | number | null | undefined, isPhone = false): strin
   let s = value === null || value === undefined ? "" : String(value);
   // Телефон вида «+996 555 123» — безопасное число, префикс ему не нужен.
   const safePhone = isPhone && /^\+\d{6,15}$/.test(s);
+  // Для Excel: ="+996555123456" — иначе номер превращается в число.
+  if (safePhone) return `"=""${s}"""`;
   if (!safePhone && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   if (/[;"\r\n]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
   return s;

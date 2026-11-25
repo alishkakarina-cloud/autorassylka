@@ -28,7 +28,7 @@ describe("toCsv", () => {
   });
   it("WhatsApp, источники и дата", () => {
     const row = toCsv([base]).split("\r\n")[1];
-    expect(row).toBe("Кофе;Кафе;Бишкек;ул. 1;+996555;да;;;;120;4.5;10;2ГИС, Google;2026-11-25");
+    expect(row).toBe('Кофе;Кафе;Бишкек;ул. 1;"=""+996555""";да;;;;120;4.5;10;2ГИС, Google;2026-11-25');
   });
 });
 
@@ -53,7 +53,7 @@ describe("leadsQuerySchema", () => {
 
 describe("formula guard for phone", () => {
   const phone = (p: string) => toCsv([{ ...base, phone: p }]).split("\r\n")[1].split(";")[4];
-  it("нормальный телефон без префикса", () => expect(phone("+996555123456")).toBe("+996555123456"));
+  it("нормальный телефон — формула для Excel", () => expect(phone("+996555123456")).toBe('"=""+996555123456"""'));
   it.each(["+1+2", "+abc", "+12 3"])("%s получает префикс", (p) => expect(phone(p)).toBe("'" + p));
   it("защита от таба и CR в начале", () => {
     expect(toCsv([{ ...base, name: "\tx" }])).toContain("'\tx");

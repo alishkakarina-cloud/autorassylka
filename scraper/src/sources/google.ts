@@ -20,6 +20,8 @@ export interface GoogleSearchOpts {
   country: string;
   limit: number;
   shouldStop: () => Promise<boolean>;
+  /** Сколько мест собрано на данный момент (для живого счётчика). */
+  onProgress?: (n: number) => void;
   /** Отладка/фикстуры: HTML ленты и HTML панели каждого места (+ её URL). */
   onRaw?: (kind: 'list' | 'place', html: string, url: string) => void;
 }
@@ -184,6 +186,7 @@ async function runSession(opts: GoogleSearchOpts): Promise<RawPlace[]> {
           rating: item.rating ?? p.rating,
           reviewsCount: item.reviewsCount ?? p.reviewsCount,
         });
+        opts.onProgress?.(found.size);
       }
       await sleep(rand(1500, 4000));
     }

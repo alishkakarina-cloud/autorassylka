@@ -15,8 +15,11 @@ describe("searchStatusLabel", () => {
 });
 
 describe("searchHint", () => {
-  it("queued 3 минуты -> scraper-unavailable", () => {
-    expect(searchHint({ status: "queued", created_at: ago(3) }, now)).toBe("scraper-unavailable");
+  it("queued 3 минуты -> waiting (нейтральная подсказка)", () => {
+    expect(searchHint({ status: "queued", created_at: ago(3) }, now)).toBe("waiting");
+  });
+  it("queued 41 минута -> scraper-unavailable", () => {
+    expect(searchHint({ status: "queued", created_at: ago(41) }, now)).toBe("scraper-unavailable");
   });
   it("queued 1 минута -> null", () => {
     expect(searchHint({ status: "queued", created_at: ago(1) }, now)).toBeNull();

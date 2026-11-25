@@ -126,10 +126,18 @@ function Hint({ row }: { row: SearchRow }) {
       clearInterval(t);
     };
   }, []);
-  if (!now || searchHint(row, now) !== "scraper-unavailable") return null;
+  const hint = now ? searchHint(row, now) : null;
+  if (hint === "waiting") {
+    return (
+      <p className="rounded-md border p-3 text-sm text-muted-foreground">
+        В очереди — сейчас идёт другой сбор, ваш начнётся автоматически.
+      </p>
+    );
+  }
+  if (hint !== "scraper-unavailable") return null;
   return (
     <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-      Поиск стоит в очереди дольше 2 минут — похоже, сборщик сейчас не отвечает. Можно подождать или отменить поиск и
+      Поиск стоит в очереди очень долго — похоже, сборщик сейчас не отвечает. Можно подождать или отменить поиск и
       повторить позже.
     </p>
   );

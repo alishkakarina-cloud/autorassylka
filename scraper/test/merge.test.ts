@@ -38,6 +38,20 @@ describe('mergePlaces', () => {
     ]);
     expect(r).toHaveLength(1);
   });
+  it('same phone but different google place ids -> not merged; different dgis ids too', () => {
+    expect(mergePlaces([
+      place({ name: 'A', phone: '+996555000009', googlePlaceId: 'g1' }),
+      place({ name: 'B', phone: '+996555000009', googlePlaceId: 'g2' }),
+    ])).toHaveLength(2);
+    expect(mergePlaces([
+      place({ name: 'A', websiteDomain: 'a.kg', dgisId: 'd1' }),
+      place({ name: 'B', websiteDomain: 'a.kg', dgisId: 'd2' }),
+    ])).toHaveLength(2);
+    expect(mergePlaces([
+      place({ name: 'A', phone: '+996555000009', googlePlaceId: 'g1' }),
+      place({ name: 'B', phone: '+996555000009', dgisId: 'd2' }),
+    ])).toHaveLength(1);
+  });
   it('same website domain -> merged', () => {
     expect(mergePlaces([place({ name: 'A', websiteDomain: 'a.kg' }), place({ name: 'B', websiteDomain: 'a.kg' })])).toHaveLength(1);
   });

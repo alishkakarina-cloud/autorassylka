@@ -55,13 +55,41 @@ export async function loadSearch(id: string): Promise<SearchRow | null> {
   return (data as SearchRow | null) ?? null;
 }
 
+/** Пора остановиться: клиент отменил или поиск уже не running (закрыт снаружи как зависший и т.п.). */
 export async function isCancelRequested(id: string): Promise<boolean> {
-  const data = check(await db().from('searches').select('cancel_requested').eq('id', id).maybeSingle(), 'cancel');
-  return !!(data as { cancel_requested: boolean } | null)?.cancel_requested;
+  const data = check(
+    await db().from('searches').select('cancel_requested, status').eq('id', id).maybeSingle(),
+    'cancel',
+  ) as { cancel_requested: boolean; status: string } | null;
+  return !data || data.cancel_requested || data.status !== 'running';
 }
 
 export async function updateProgress(id: string, p: { found_count: number; added_count: number }): Promise<void> {
-  check(await db().from('searches').update(p).eq('id', id).eq('status', 'running'), 'progress');
+  check(
+    await db().from('searches').update({ ...p, heartbeat_at: new Date().toISOString() }).eq('id', id).eq('status', 'running'),
+    'progress',
+  );
+}
+
+/** Сигнал «сборщик жив»: n8n считает зависшим поиск без heartbeat дольше 10 минут. */
+export async function touchHeartbeat(id: string): Promise<void> {
+  check(
+    await db().from('searches').update({ heartbeat_at: new Date().toISOString() }).eq('id', id).eq('status', 'running'),
+    'heartbeat',
+  );
+}
+
+/** При старте процесса: всё, что числилось running, прервано перезапуском (процесс один). */
+export async function failRunningSearches(message: string): Promise<number> {
+  const data = check(
+    await db()
+      .from('searches')
+      .update({ status: 'failed', error: message, finished_at: new Date().toISOString() })
+      .eq('status', 'running')
+      .select('id'),
+    'failRunning',
+  ) as { id: string }[] | null;
+  return data?.length ?? 0;
 }
 
 export async function finishSearch(

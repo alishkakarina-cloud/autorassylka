@@ -213,6 +213,50 @@ describe.skipIf(!hasEnv)('runSearch (live DB, fake sources)', () => {
     expect((await row(id)).note).toContain('Достигнут месячный лимит лидов');
   });
 
+  it('quota 0 → done at once with note, sources not called', async () => {
+    const owner = await client(0);
+    const g = fake(() => []);
+    const id = await search(owner, { niche: niche('квота ноль'), sources: ['google'] });
+    const res = await runSearch(id, { sources: { google: g }, enrichWebsite: noWebsite });
+    expect(g.calls).toBe(0);
+    expect(res).toMatchObject({ status: 'done', added: 0, note: 'Достигнут месячный лимит лидов' });
+  });
+
+  it('search closed outside (status failed) → stops, no leads, not overwritten', async () => {
+    const owner = await client();
+    const ph = await freshPhones(12);
+    let id = '';
+    const g = fake(async (o) => {
+      for (let i = 0; i < 10; i++) await o.shouldStop();
+      await admin.from('searches').update({ status: 'failed', error: 'Сбор прерван: сборщик перезапускался' }).eq('id', id);
+      for (let i = 0; i < 10; i++) await o.shouldStop();
+      return ph.map((p, i) => raw('google', `x${i}`, p));
+    });
+    id = await search(owner, { niche: niche('закрыт снаружи'), sources: ['google'] });
+    const res = await runSearch(id, { sources: { google: g }, enrichWebsite: noWebsite });
+    expect(res.status).toBe('cancelled');
+    expect(await leadsOf(owner)).toHaveLength(0);
+    expect((await row(id)).status).toBe('failed');
+  });
+
+  it('two sources → leads taken from both near-evenly; short result gets a note', async () => {
+    const owner = await client();
+    const ph = await freshPhones(16);
+    const g = fake(() => ph.slice(0, 8).map((p, i) => raw('google', `e${i}`, p)));
+    const d = fake(() => ph.slice(8).map((p, i) => raw('2gis', `e${i}`, p)));
+    const id = await search(owner, { niche: niche('поровну'), sources: ['google', '2gis'], maxLeads: 8 });
+    const res = await runSearch(id, { sources: { google: g, '2gis': d }, enrichWebsite: noWebsite });
+    expect(res).toMatchObject({ status: 'done', added: 8 });
+    const ids = (await leadsOf(owner)).map((l) => l.business_id);
+    const { data: biz } = await admin.from('businesses').select('sources').in('id', ids);
+    expect(biz!.filter((b) => b.sources.includes('google'))).toHaveLength(4);
+    expect(biz!.filter((b) => b.sources.includes('2gis'))).toHaveLength(4);
+    expect(res.note).toBeNull();
+    const id2 = await search(owner, { niche: niche('мало'), sources: ['google'], maxLeads: 20 });
+    const res2 = await runSearch(id2, { sources: { google: fake(() => []) }, enrichWebsite: noWebsite });
+    expect(res2.note).toMatch(/^Нашлось 0 мест/);
+  });
+
   it('cancel_requested after first 10 places → cancelled, 1 ≤ added < 30 (Review Focus 4)', async () => {
     const owner = await client();
     const ph = await freshPhones(30);

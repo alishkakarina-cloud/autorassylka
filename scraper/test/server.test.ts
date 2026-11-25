@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildServer } from '../src/server';
 
+process.env.DEBUG_ROUTES = '1';
 describe('POST /debug/dgis validation', () => {
   const app = buildServer();
   const post = (payload: object) => app.inject({ method: 'POST', url: '/debug/dgis', payload });
@@ -62,5 +63,15 @@ describe('POST /debug/enrich validation', () => {
     else process.env.IG_SESSIONID = prev;
     expect(r.statusCode).toBe(200);
     expect(r.json()).toEqual({ website: { email: null, instagram: null }, instagram: null });
+  });
+});
+
+describe('debug routes switch', () => {
+  it('without DEBUG_ROUTES=1 → 404', async () => {
+    process.env.DEBUG_ROUTES = '0';
+    const app = buildServer();
+    const res = await app.inject({ method: 'POST', url: '/debug/dgis', payload: {} });
+    process.env.DEBUG_ROUTES = '1';
+    expect(res.statusCode).toBe(404);
   });
 });

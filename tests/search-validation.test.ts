@@ -20,7 +20,7 @@ describe("searchSchema", () => {
   it("google + instagram проходит", () => {
     expect(searchSchema.safeParse({ ...valid, sources: ["google", "instagram"] }).success).toBe(true);
   });
-  it.each([0, 1001])("max_leads %i — ошибка", (n) => {
+  it.each([0, 201])("max_leads %i — ошибка", (n) => {
     expect(searchSchema.safeParse({ ...valid, max_leads: n }).success).toBe(false);
   });
   it("ratingMin 6 — ошибка", () => {
