@@ -22,3 +22,9 @@
 - Роль `admin` у первого аккаунта выставлена разовым SQL `update public.profiles set role='admin'` (это данные, не миграция). Логин и пароль админа лежат в сейфе (`AUTORASSYLKA_ADMIN_EMAIL`, `AUTORASSYLKA_ADMIN_PASSWORD`).
 - Клиент не может менять свой профиль (role/лимиты): `update` разрешён только админу, `insert/delete` — только триггеру и service_role.
 - Каждый server action и route handler обязан первой строкой вызывать `requireAccess()` (`lib/access.ts`); для админских — `requireAccess({ admin: true })`.
+
+## Деплой
+- Боевой сайт (Vercel, проект `autorassylka`): https://autorassylka.vercel.app — репо подключено к Vercel, пуш в main деплоит сам.
+- Переменные на Vercel (production/preview/development): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. Значения — в `.env.local` (не в git) и в Vercel; токены (`VERCEL_TOKEN`, `AUTORASSYLKA_SUPABASE_ACCESS_TOKEN`) — в сейфе `~/.secrets/keys.env`.
+- Supabase Auth: Site URL = адрес Vercel, в allow-list ещё `http://localhost:3200/**`.
+- n8n и Evolution работают в Docker на ноутбуке и на Vercel не деплоятся. Образ n8n закреплён на версии 2.49.5.
