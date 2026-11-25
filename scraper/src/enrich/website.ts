@@ -13,11 +13,11 @@ const PLATFORM_DOMAINS = new Set([
   'sentry-next.wixpress.com',
 ]);
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|avif|bmp|ico|tiff?)$/i;
-const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 
 const MAX_BYTES = 1024 * 1024;
 const TIMEOUT_MS = 10_000;
 const MAX_REDIRECTS = 3;
+const SITE_DEADLINE_MS = 25_000;
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
@@ -26,16 +26,27 @@ function isPlatformDomain(domain: string): boolean {
   return false;
 }
 
+const LOCAL_CH = /[A-Za-z0-9._%+-]/;
+const DOMAIN_CH = /[A-Za-z0-9.-]/;
+const DOMAIN_RE = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/;
+
 export function extractEmails(html: string, domain: string | null): string[] {
   const text = html.replace(/&#0*64;|&commat;|%40/gi, '@').replace(/&amp;/gi, '&');
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const m of text.matchAll(EMAIL_RE)) {
-    const email = m[0].replace(/^[._%+-]+/, '').toLowerCase();
-    const at = email.lastIndexOf('@');
-    const local = email.slice(0, at);
-    const host = email.slice(at + 1);
-    if (!local || IMAGE_EXT.test(email) || IMAGE_EXT.test(local)) continue;
+  // Линейный разбор: для каждой '@' смотрим ограниченное окно (локальная часть <= 64, домен <= 255).
+  let at = text.indexOf('@');
+  while (at !== -1) {
+    let i = at;
+    while (i > 0 && at - i < 64 && LOCAL_CH.test(text[i - 1])) i--;
+    let j = at + 1;
+    while (j < text.length && j - at <= 255 && DOMAIN_CH.test(text[j])) j++;
+    const local = text.slice(i, at).replace(/^[._%+-]+/, '');
+    const host = text.slice(at + 1, j).replace(/^[.-]+|[.-]+$/g, '').toLowerCase();
+    at = text.indexOf('@', at + 1);
+    if (!local || !DOMAIN_RE.test(host)) continue;
+    const email = (local + '@' + host).toLowerCase();
+    if (IMAGE_EXT.test(email) || IMAGE_EXT.test(local)) continue;
     if (isPlatformDomain(host) || host.includes('sentry')) continue;
     if (seen.has(email)) continue;
     seen.add(email);
@@ -60,26 +71,53 @@ export function extractSocialLinks(html: string): { instagram: string | null } {
 
 // ---- SSRF-защита ----
 
+function isPrivateV4(a: string): boolean {
+  const [p, q] = a.split('.').map(Number);
+  return (
+    p === 0 ||
+    p === 10 ||
+    p === 127 ||
+    (p === 169 && q === 254) ||
+    (p === 172 && q >= 16 && q <= 31) ||
+    (p === 192 && q === 168) ||
+    (p === 100 && q >= 64 && q <= 127) ||
+    p >= 224
+  );
+}
+
+/** Разворачивает IPv6 в 8 групп по 16 бит; null если не IPv6. */
+function expandV6(a: string): number[] | null {
+  if (!net.isIPv6(a)) return null;
+  let s = a.split('%')[0];
+  const dot = s.match(/(\d+\.\d+\.\d+\.\d+)$/);
+  if (dot) {
+    const [w, x, y, z] = dot[1].split('.').map(Number);
+    s = s.slice(0, s.length - dot[1].length) + ((w << 8) | x).toString(16) + ':' + ((y << 8) | z).toString(16);
+  }
+  const [head, tail] = s.split('::');
+  const h = head ? head.split(':') : [];
+  const t = tail === undefined ? [] : tail ? tail.split(':') : [];
+  const fill = tail === undefined ? 0 : 8 - h.length - t.length;
+  const groups = [...h, ...Array(Math.max(fill, 0)).fill('0'), ...t].map((g) => parseInt(g, 16));
+  return groups.length === 8 && groups.every((g) => Number.isFinite(g)) ? groups : null;
+}
+
 export function isPrivateAddress(addr: string): boolean {
-  let a = addr.toLowerCase();
-  if (a.startsWith('::ffff:')) a = a.slice(7);
-  if (net.isIPv4(a)) {
-    const [p, q] = a.split('.').map(Number);
-    return (
-      p === 0 ||
-      p === 10 ||
-      p === 127 ||
-      (p === 169 && q === 254) ||
-      (p === 172 && q >= 16 && q <= 31) ||
-      (p === 192 && q === 168) ||
-      (p === 100 && q >= 64 && q <= 127) ||
-      p >= 224
-    );
+  const a = addr.toLowerCase();
+  if (net.isIPv4(a)) return isPrivateV4(a);
+  const g = expandV6(a);
+  if (!g) return true;
+  // IPv4-mapped ::ffff:a.b.c.d (в любой записи) — проверяем вложенный IPv4
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) {
+    return isPrivateV4(`${g[6] >> 8}.${g[6] & 255}.${g[7] >> 8}.${g[7] & 255}`);
   }
-  if (net.isIPv6(a)) {
-    return a === '::' || a === '::1' || /^f[cd]/.test(a) || /^fe[89ab]/.test(a);
-  }
-  return true;
+  if (g.slice(0, 5).every((x) => x === 0)) return true; // ::, ::1, IPv4-совместимые
+  if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((x) => x === 0)) return true; // NAT64
+  if (g[0] === 0x2002) return true; // 6to4
+  if ((g[0] & 0xfe00) === 0xfc00) return true; // fc00::/7
+  if ((g[0] & 0xffc0) === 0xfe80) return true; // link-local
+  if ((g[0] & 0xffc0) === 0xfec0) return true; // site-local
+  return false;
 }
 
 /** Проверка URL до сети: схема и имя хоста. Бросает ошибку. */
@@ -114,15 +152,17 @@ interface Resp {
   body: string;
 }
 
-function getOnce(u: URL): Promise<Resp> {
+function getOnce(u: URL, deadline: number): Promise<Resp> {
   return new Promise((resolve, reject) => {
+    const budget = Math.min(TIMEOUT_MS, deadline - Date.now());
+    if (budget <= 0) return reject(new Error('общий дедлайн'));
     const lib = u.protocol === 'https:' ? https : http;
     const req = lib.request(
       u,
       {
         method: 'GET',
         lookup: safeLookup,
-        timeout: TIMEOUT_MS,
+        timeout: budget,
         headers: {
           'user-agent': UA,
           accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
@@ -153,7 +193,7 @@ function getOnce(u: URL): Promise<Resp> {
         res.on('close', finish);
       },
     );
-    const timer = setTimeout(() => req.destroy(new Error('таймаут')), TIMEOUT_MS);
+    const timer = setTimeout(() => req.destroy(new Error('таймаут')), budget);
     req.on('timeout', () => req.destroy(new Error('таймаут')));
     req.on('error', (e) => {
       clearTimeout(timer);
@@ -164,10 +204,10 @@ function getOnce(u: URL): Promise<Resp> {
   });
 }
 
-export async function safeGet(url: string): Promise<{ finalUrl: string; body: string } | null> {
+export async function safeGet(url: string, deadline = Date.now() + SITE_DEADLINE_MS): Promise<{ finalUrl: string; body: string } | null> {
   let cur = assertSafeUrl(url);
   for (let i = 0; i <= MAX_REDIRECTS; i++) {
-    const r = await getOnce(cur);
+    const r = await getOnce(cur, deadline);
     if (r.status >= 300 && r.status < 400 && r.location) {
       if (i === MAX_REDIRECTS) return null;
       cur = assertSafeUrl(new URL(r.location, cur).toString());
@@ -203,7 +243,8 @@ export async function enrichFromWebsite(url: string): Promise<{ email: string | 
   const empty = { email: null, instagram: null };
   try {
     const target = /^[a-z]+:\/\//i.test(url.trim()) ? url.trim() : 'https://' + url.trim();
-    const home = await safeGet(target);
+    const deadline = Date.now() + SITE_DEADLINE_MS;
+    const home = await safeGet(target, deadline);
     if (!home) return empty;
     const host = new URL(home.finalUrl).hostname.replace(/^www\./, '');
     let email = extractEmails(home.body, host)[0] ?? null;
@@ -212,7 +253,7 @@ export async function enrichFromWebsite(url: string): Promise<{ email: string | 
       const link = findContactsLink(home.body, home.finalUrl);
       if (link) {
         try {
-          const page = await safeGet(link);
+          const page = await safeGet(link, deadline);
           if (page) {
             email = extractEmails(page.body, host)[0] ?? null;
             instagram = instagram ?? extractSocialLinks(page.body).instagram;

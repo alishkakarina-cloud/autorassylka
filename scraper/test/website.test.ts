@@ -17,6 +17,22 @@ describe('extractEmails', () => {
   it('empty when none', () => expect(extractEmails('<p>hi</p>', 'a.kg')).toEqual([]));
 });
 
+describe('extractEmails performance (ReDoS)', () => {
+  it('1 MB of a single char finishes fast', () => {
+    const t = Date.now();
+    expect(extractEmails('a'.repeat(1_000_000), 'x.kg')).toEqual([]);
+    expect(Date.now() - t).toBeLessThan(1000);
+  });
+  it('1 MB base64-like blob and many @ finish fast', () => {
+    const blob = Buffer.alloc(750_000, 7).toString('base64');
+    const t = Date.now();
+    expect(extractEmails(blob, null)).toEqual([]);
+    expect(extractEmails('@'.repeat(200_000) + 'a.'.repeat(100_000), null)).toEqual([]);
+    expect(extractEmails('a@'.repeat(200_000), null)).toEqual([]);
+    expect(Date.now() - t).toBeLessThan(1000);
+  });
+});
+
 describe('extractSocialLinks', () => {
   it('finds instagram', () => expect(extractSocialLinks(html)).toEqual({ instagram: 'coffee_bishkek' }));
   it('skips reserved paths', () =>
@@ -24,7 +40,7 @@ describe('extractSocialLinks', () => {
 });
 
 describe('SSRF guard', () => {
-  it.each(['10.1.2.3', '172.16.0.1', '172.31.255.1', '192.168.1.1', '127.0.0.1', '169.254.169.254', '::1', 'fc00::1', 'fd12::1', 'fe80::1', '::ffff:127.0.0.1'])(
+  it.each(['10.1.2.3', '172.16.0.1', '172.31.255.1', '192.168.1.1', '127.0.0.1', '169.254.169.254', '::1', 'fc00::1', 'fd12::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:7f00:1', '::ffff:a00:1', '::2', '::', '64:ff9b::7f00:1', '2002:7f00:1::', 'fec0::1'])(
     'private %s',
     (a) => expect(isPrivateAddress(a)).toBe(true),
   );

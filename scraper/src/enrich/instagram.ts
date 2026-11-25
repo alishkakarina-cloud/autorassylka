@@ -39,6 +39,26 @@ export interface InstagramClient {
   isBlocked(): boolean;
 }
 
+const MAX_BODY = 2 * 1024 * 1024;
+
+async function readCapped(res: Response, max: number): Promise<string> {
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    chunks.push(value);
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      throw new Error('ответ слишком большой');
+    }
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 /** Один клиент на один поиск: состояние «заблокировано» живёт в нём, а не глобально. */
 export function createInstagramClient(opts: InstagramClientOptions = {}): InstagramClient {
   const sessionId = opts.sessionId ?? process.env.IG_SESSIONID ?? '';
@@ -61,6 +81,7 @@ export function createInstagramClient(opts: InstagramClientOptions = {}): Instag
           `https://i.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(username)}`,
           {
             redirect: 'manual',
+            signal: AbortSignal.timeout(10_000),
             headers: {
               cookie: `sessionid=${sessionId.trim()}`,
               'x-ig-app-id': '936619743392459',
@@ -82,7 +103,7 @@ export function createInstagramClient(opts: InstagramClientOptions = {}): Instag
       if (!res.ok) return null;
       let text: string;
       try {
-        text = await res.text();
+        text = await readCapped(res, MAX_BODY);
       } catch {
         return null;
       }
