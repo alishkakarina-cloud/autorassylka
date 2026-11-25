@@ -12,8 +12,9 @@ export function normalizePhone(raw: string, country: string): { e164: string; is
     if (p2 && p2.isValid()) p = p2;
   }
   // Не строго «valid»: городские номера в выдаче карт бывают нестандартной длины/кода — достаточно «возможного» номера.
-  if (!p || !p.isPossible()) return null;
+  if (!p) return null;
   const t = p.getType();
+  if (!p.isValid() && !(p.isPossible() && t !== undefined)) return null;
   return { e164: p.number, isMobile: t === 'MOBILE' || t === 'FIXED_LINE_OR_MOBILE' };
 }
 
@@ -49,7 +50,7 @@ export function extractInstagram(urlOrText: string): string | null {
 export function normalizeName(name: string): string {
   return name
     .toLowerCase()
-    .replace(/(^|[^\p{L}\p{N}])(ооо|ип|тоо|оао|зао)(?=[^\p{L}\p{N}]|$)/gu, ' ')
+    .replace(/(^|[^\p{L}\p{N}])(ооо|ип|тоо|оао|зао|осоо|llc|ooo)(?=[^\p{L}\p{N}]|$)/gu, ' ')
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();

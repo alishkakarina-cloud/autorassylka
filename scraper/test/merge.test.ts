@@ -24,6 +24,20 @@ describe('mergePlaces', () => {
     const r = mergePlaces([place({ name: 'ООО «Кофе»', city: 'Бишкек' }), place({ name: 'Кофе', city: 'Бишкек', sources: ['2gis'] })]);
     expect(r).toHaveLength(1);
   });
+  it('same name+city but different addresses and phones -> not merged', () => {
+    const r = mergePlaces([
+      place({ name: 'Бургер Кинг', city: 'Бишкек', address: 'ул. Абая 1', phone: '+996555000001' }),
+      place({ name: 'Бургер Кинг', city: 'Бишкек', address: 'пр. Чуй 50', phone: '+996555000002' }),
+    ]);
+    expect(r).toHaveLength(2);
+  });
+  it('same name+city, one address null -> merged', () => {
+    const r = mergePlaces([
+      place({ name: 'Бургер Кинг', city: 'Бишкек', address: 'ул. Абая 1' }),
+      place({ name: 'Бургер Кинг', city: 'Бишкек', address: null }),
+    ]);
+    expect(r).toHaveLength(1);
+  });
   it('same website domain -> merged', () => {
     expect(mergePlaces([place({ name: 'A', websiteDomain: 'a.kg' }), place({ name: 'B', websiteDomain: 'a.kg' })])).toHaveLength(1);
   });

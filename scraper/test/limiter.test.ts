@@ -2,6 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { createLimiter } from '../src/limiter';
 
 describe('createLimiter', () => {
+  it('sync throw does not leak a slot', async () => {
+    const lim = createLimiter(1);
+    await expect(lim((() => { throw new Error('x'); }) as () => Promise<number>)).rejects.toThrow('x');
+    await expect(lim(async () => 5)).resolves.toBe(5);
+  });
   it('limits concurrency', async () => {
     const lim = createLimiter(2);
     let active = 0;

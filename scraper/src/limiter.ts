@@ -10,7 +10,7 @@ export function createLimiter(max: number) {
   return <T>(fn: () => Promise<T>): Promise<T> =>
     new Promise<T>((resolve, reject) => {
       queue.push(() => {
-        fn().then(resolve, reject).finally(() => {
+        Promise.resolve().then(fn).then(resolve, reject).finally(() => {
           active--;
           next();
         });

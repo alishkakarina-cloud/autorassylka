@@ -10,6 +10,15 @@ function keys(p: Place): string[] {
   return k;
 }
 
+const normAddr = (a: string) => a.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+function addressesCompatible(a: Place, b: Place): boolean {
+  if (!a.address || !b.address) return true;
+  const x = normAddr(a.address);
+  const y = normAddr(b.address);
+  return !x || !y || x === y;
+}
+
 function filled(p: Place): number {
   return Object.values(p).filter(
     (v) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0),
@@ -40,8 +49,19 @@ export function mergePlaces(places: Place[]): Place[] {
     return i;
   };
   const seen = new Map<string, number>();
+  const byName = new Map<string, number[]>();
   places.forEach((p, i) => {
     for (const k of keys(p)) {
+      if (k.startsWith('n:')) {
+        // Ключ «название+город» сливает только записи без конфликта адресов (сети: «Бургер Кинг» на разных улицах).
+        const bucket = byName.get(k) ?? [];
+        for (const j of bucket) {
+          if (addressesCompatible(p, places[j])) parent[find(i)] = find(j);
+        }
+        bucket.push(i);
+        byName.set(k, bucket);
+        continue;
+      }
       const j = seen.get(k);
       if (j === undefined) seen.set(k, i);
       else parent[find(i)] = find(j);
