@@ -82,15 +82,25 @@ async function LeadsView({ searchParams }: { searchParams: Promise<Raw> }) {
   const me = await requireAccess();
   const query = parseLeadsQuery(await searchParams);
   const supabase = await createServerClient();
-  const from = (query.page - 1) * PAGE_SIZE;
-  const { data, count, error } = await applyLeadFilters(
+  const base = () =>
     // owner_id обязателен: админу вьюха отдаёт лидов всех клиентов
-    supabase.from("my_leads").select("*", { count: "exact" }).eq("owner_id", me.id),
-    query,
-  )
-    .order("created_at", { ascending: false })
-    .order("lead_id")
-    .range(from, from + PAGE_SIZE - 1);
+    applyLeadFilters(supabase.from("my_leads").select("*", { count: "exact" }).eq("owner_id", me.id), query)
+      .order("created_at", { ascending: false })
+      .order("lead_id");
+  const load = (n: number) => base().range((n - 1) * PAGE_SIZE, n * PAGE_SIZE - 1);
+  let current = query.page;
+  let res = await load(current);
+  if (current > 1 && (res.error?.code === "PGRST103" || (!res.error && (res.data ?? []).length === 0))) {
+    // страница за пределами списка: показываем последнюю существующую
+    const head = await applyLeadFilters(
+      supabase.from("my_leads").select("lead_id", { count: "exact", head: true }).eq("owner_id", me.id),
+      query,
+    );
+    if (head.error) throw new Error(`Не удалось загрузить лидов: ${head.error.message}`);
+    current = Math.max(1, Math.ceil((head.count ?? 0) / PAGE_SIZE));
+    res = await load(current);
+  }
+  const { data, count, error } = res;
   if (error) throw new Error(`Не удалось загрузить лидов: ${error.message}`);
   const rows = data ?? [];
   const total = count ?? 0;
@@ -181,19 +191,19 @@ async function LeadsView({ searchParams }: { searchParams: Promise<Raw> }) {
 
       {pages > 1 && (
         <nav className="mt-4 flex items-center justify-between gap-3 text-sm" aria-label="Страницы">
-          {query.page > 1 ? (
+          {current > 1 ? (
             <Button asChild variant="outline" size="sm">
-              <Link href={`/app/leads?${paramsString(query, query.page - 1)}`}>← Назад</Link>
+              <Link href={`/app/leads?${paramsString(query, current - 1)}`}>← Назад</Link>
             </Button>
           ) : (
             <span />
           )}
           <span>
-            Страница {query.page} из {pages}
+            Страница {current} из {pages}
           </span>
-          {query.page < pages ? (
+          {current < pages ? (
             <Button asChild variant="outline" size="sm">
-              <Link href={`/app/leads?${paramsString(query, query.page + 1)}`}>Вперёд →</Link>
+              <Link href={`/app/leads?${paramsString(query, current + 1)}`}>Вперёд →</Link>
             </Button>
           ) : (
             <span />

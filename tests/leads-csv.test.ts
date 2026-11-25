@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leadsQuerySchema, toCsv, type MyLead } from "@/lib/leads";
+import { applyLeadFilters, leadsQuerySchema, toCsv, type MyLead } from "@/lib/leads";
 
 const base: MyLead = {
   lead_id: "1", owner_id: "o", search_id: null, lead_status: "new", notes: null,
@@ -48,5 +48,32 @@ describe("leadsQuerySchema", () => {
     expect(r.hasPhone).toBeUndefined();
     expect(r.q).toBeUndefined();
     expect(r.ratingMin).toBeUndefined();
+  });
+});
+
+describe("formula guard for phone", () => {
+  const phone = (p: string) => toCsv([{ ...base, phone: p }]).split("\r\n")[1].split(";")[4];
+  it("нормальный телефон без префикса", () => expect(phone("+996555123456")).toBe("+996555123456"));
+  it.each(["+1+2", "+abc", "+12 3"])("%s получает префикс", (p) => expect(phone(p)).toBe("'" + p));
+  it("защита от таба и CR в начале", () => {
+    expect(toCsv([{ ...base, name: "\tx" }])).toContain("'\tx");
+    expect(toCsv([{ ...base, name: "\rx" }])).toContain('"\'\rx"');
+  });
+});
+
+describe("applyLeadFilters like-escape", () => {
+  const run = (q: string) => {
+    let got = "";
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const m: any = {
+      eq: () => m, not: () => m, is: () => m, gte: () => m, or: () => m,
+      ilike: (_c: string, v: string) => ((got = v), m),
+    };
+    applyLeadFilters(m, leadsQuerySchema.parse({ q }));
+    return got;
+  };
+  it("экранирует % и _", () => {
+    expect(run("50%")).toBe("%50\\%%");
+    expect(run("a_b")).toBe("%a\\_b%");
   });
 });

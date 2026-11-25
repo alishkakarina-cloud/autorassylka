@@ -46,11 +46,15 @@ type Filterable<T> = {
   or(f: string): T;
 };
 
+export function escapeLike(v: string): string {
+  return v.replace(/[\\%_]/g, (c) => "\\" + c);
+}
+
 /** Одни и те же фильтры для списка и выгрузки. */
 export function applyLeadFilters<T extends Filterable<T>>(query: T, f: LeadsQuery): T {
   let q = query;
   if (f.search) q = q.eq("search_id", f.search);
-  if (f.q) q = q.ilike("name", `%${f.q.replace(/[\%_]/g, (c) => `\${c}`)}%`);
+  if (f.q) q = q.ilike("name", `%${escapeLike(f.q)}%`);
   const has = (col: string, v: "1" | "0" | undefined) => {
     if (v === "1") q = q.not(col, "is", null);
     else if (v === "0") q = q.is(col, null);
@@ -84,8 +88,8 @@ const HEADERS = [
 function cell(value: string | number | null | undefined, isPhone = false): string {
   let s = value === null || value === undefined ? "" : String(value);
   // Телефон вида «+996 555 123» — безопасное число, префикс ему не нужен.
-  const safePhone = isPhone && /^\+\d[\d ()]*$/.test(s);
-  if (!safePhone && /^[=+\-@]/.test(s)) s = `'${s}`;
+  const safePhone = isPhone && /^\+\d{6,15}$/.test(s);
+  if (!safePhone && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   if (/[;"\r\n]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
   return s;
 }
