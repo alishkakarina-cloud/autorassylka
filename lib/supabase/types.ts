@@ -98,6 +98,7 @@ export type Database = {
       campaign_messages: {
         Row: {
           attempted_at: string | null
+          attempts: number
           body: string
           campaign_id: string
           channel: string
@@ -117,6 +118,7 @@ export type Database = {
         }
         Insert: {
           attempted_at?: string | null
+          attempts?: number
           body: string
           campaign_id: string
           channel: string
@@ -136,6 +138,7 @@ export type Database = {
         }
         Update: {
           attempted_at?: string | null
+          attempts?: number
           body?: string
           campaign_id?: string
           channel?: string
@@ -794,6 +797,7 @@ export type Database = {
         }
         Returns: {
           attempted_at: string | null
+          attempts: number
           body: string
           campaign_id: string
           channel: string

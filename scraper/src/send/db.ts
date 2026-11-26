@@ -55,6 +55,7 @@ export interface MessageRow {
   wa_account_id: string | null;
   email_account_id: string | null;
   unsubscribe_token: string | null;
+  attempts?: number;
 }
 
 export interface ProfileRow {

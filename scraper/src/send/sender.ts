@@ -54,6 +54,8 @@ export interface TickStats {
 }
 
 const HOUR = 3600_000;
+/** Временных ошибок на одно сообщение до failed. */
+const MAX_ATTEMPTS = 3;
 const STOPPED = 'В стоп-листе';
 
 /** Тот же расчёт, что lib/access.ts accessState. */
@@ -190,7 +192,15 @@ async function handleResult(
       return;
     default: {
       // Временная ошибка (сеть, таймаут, 5xx/4xx): сообщение назад в очередь, счётчик ошибок аккаунта +1.
-      await updateMessage(m.id, 'sending', { status: 'pending', claimed_at: null, attempted_at: null, [accountCol]: null, error: r.message });
+      // Потолок попыток: сообщение, которое провайдер упорно отклоняет, не крутится в очереди вечно.
+      const attempts = (m.attempts ?? 0) + 1;
+      if (attempts >= MAX_ATTEMPTS) {
+        await updateMessage(m.id, 'sending', { status: 'failed', attempts, error: `Не удалось отправить после ${MAX_ATTEMPTS} попыток` });
+        ctx.stats.failed++;
+      } else {
+        await updateMessage(m.id, 'sending', { status: 'pending', attempts, claimed_at: null, attempted_at: null, [accountCol]: null, error: r.message });
+        ctx.stats.requeued++;
+      }
       const errors = acc.consecutive_errors + 1;
       const patch: Record<string, unknown> = { next_send_at: iso(delayFor(ctx, kind, m.campaign_id)), last_error: r.message };
       if (errors >= 3) {
@@ -201,7 +211,6 @@ async function handleResult(
         patch.consecutive_errors = errors;
       }
       await updateAccount(table, acc.id, patch);
-      ctx.stats.requeued++;
     }
   }
 }

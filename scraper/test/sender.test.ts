@@ -245,7 +245,7 @@ describe.skipIf(!hasEnv)('runSendTick (live)', () => {
     expect(msgs.every((m) => m.status === 'sent')).toBe(true);
   });
 
-  it('3 временные ошибки подряд → paused_until, все сообщения остаются pending', async () => {
+  it('3 временные ошибки подряд → paused_until, сообщение failed после 3 попыток, остальные pending', async () => {
     const owner = await f.client();
     await f.leads(owner, [{ mobile: true }, { mobile: true }, { mobile: true }, { mobile: true }, { mobile: true }]);
     const acc = await f.wa(owner);
@@ -260,9 +260,9 @@ describe.skipIf(!hasEnv)('runSendTick (live)', () => {
     const { data: row } = await f.admin.from('wa_accounts').select('paused_until, status').eq('id', acc.id).single();
     expect(row!.status).toBe('connected');
     expect(new Date(row!.paused_until!).getTime()).toBe(MONDAY.getTime() + 2 * STEP + 3600_000);
-    // Временные ошибки: ничего не потеряно, повторялось одно и то же (самое старое) сообщение.
-    const st = (await f.messages(id)).map((m) => m.status);
-    expect(st).toEqual(['pending', 'pending', 'pending', 'pending', 'pending']);
+    // Повторялось одно и то же (самое старое) сообщение; после 3 попыток оно failed, остальные ждут.
+    const st = (await f.messages(id)).map((m) => m.status).sort();
+    expect(st).toEqual(['failed', 'pending', 'pending', 'pending', 'pending']);
     expect(new Set(wa.calls.map((x) => x.to)).size).toBe(1);
   });
 
@@ -394,5 +394,32 @@ describe.skipIf(!hasEnv)('runSendTick: исправления по ревью (l
     const { data: acc } = await f.admin.from('email_accounts').select('status, last_error').eq('id', acc2).single();
     expect(acc).toMatchObject({ status: 'error', last_error: 'Не удалось расшифровать пароль — подключите почту заново' });
     expect((await f.messages(id2))[0].status).toBe('pending');
+  });
+});
+
+describe.skipIf(!hasEnv)('runSendTick: потолок попыток (live)', () => {
+  const f = hasEnv ? fixtures('sendcap') : (null as never);
+  afterAll(async () => {
+    if (hasEnv) await f.cleanup();
+  });
+
+  it('«ядовитое» сообщение (всегда временная ошибка) → failed после 3 попыток, остальные отправлены', async () => {
+    const owner = await f.client();
+    const ls = await f.leads(owner, [{ mobile: true }, { mobile: true }, { mobile: true }]);
+    await f.wa(owner);
+    const id = await f.campaign(owner);
+    const poison = ls[1].phone!;
+    const wa = fakeWa((x) => (x.to === poison ? { ok: false, kind: 'error', message: 'Ошибка Evolution 500' } : { ok: true, id: '1' }));
+    const c = clock(MONDAY);
+    for (let i = 0; i < 6; i++) {
+      await runSendTick({ onlyOwners: [owner], now: c.now, rnd: () => 0, sendWhatsApp: wa.fn, verifyEmail: async () => {}, secretKey: TEST_KEY });
+      c.advance(61 * 60_000); // дольше паузы номера после 3 ошибок
+    }
+    expect(wa.calls.filter((x) => x.to === poison).length).toBe(3);
+    const msgs = await f.messages(id);
+    const by = (phone: string | null) => msgs.find((m) => m.to_address === phone)!;
+    expect(by(poison)).toMatchObject({ status: 'failed', error: 'Не удалось отправить после 3 попыток' });
+    expect(by(ls[0].phone).status).toBe('sent');
+    expect(by(ls[2].phone).status).toBe('sent');
   });
 });
