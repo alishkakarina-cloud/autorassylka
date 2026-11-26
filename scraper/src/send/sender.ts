@@ -10,8 +10,10 @@ import {
   loadProfile,
   ownerEmailAccounts,
   ownerWaAccounts,
+  check,
   rpc,
   runningCampaigns,
+  sdb,
   updateAccount,
   updateMessage,
   verifyingEmailIds,
@@ -27,6 +29,8 @@ export interface SendDeps {
   sendEmail: (acc: SendEmailAccount, password: string, msg: OutgoingEmail) => Promise<EmailSendResult>;
   verifyEmail: (id: string) => Promise<void>;
   secretKey: string | undefined;
+  /** Пауза между повторами отметки sent (по умолчанию 1 с). */
+  retryDelayMs?: number;
   /** Только для тестов: ограничить тик этими клиентами (иначе — все). */
   onlyOwners?: string[];
 }
@@ -83,10 +87,42 @@ interface Ctx {
   campaigns: Map<string, CampaignRow>;
 }
 
+/** Следующая отправка с аккаунта: пауза отсчитывается от момента ответа провайдера (свежее время). */
 function delayFor(ctx: Ctx, kind: Kind, campaignId: string): Date {
   const c = ctx.campaigns.get(campaignId);
   const [min, max] = kind === 'wa' ? [c?.wa_delay_min ?? 60, c?.wa_delay_max ?? 180] : [c?.email_delay_min ?? 60, c?.email_delay_max ?? 120];
-  return new Date(ctx.now.getTime() + nextDelaySeconds(min, max, ctx.deps.rnd) * 1000);
+  return new Date(ctx.deps.now().getTime() + nextDelaySeconds(min, max, ctx.deps.rnd) * 1000);
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Отметка «вызываем провайдера» (только из sending). Если сообщение уже не sending — не отправляем.
+ * После неё зависшее сообщение не уйдёт повторно (release_stuck_messages → failed).
+ */
+async function markAttempted(id: string): Promise<boolean> {
+  const rows = check(
+    await sdb().from('campaign_messages').update({ attempted_at: new Date().toISOString() }).eq('id', id).eq('status', 'sending').select('id'),
+    'attempted',
+  ) as { id: string }[];
+  return rows.length === 1;
+}
+
+/** sending → sent: до 3 попыток с паузой 1 с; неудача — громко в лог (сообщение потом станет failed, без повтора). */
+async function markSent(ctx: Ctx, kind: Kind, m: MessageRow): Promise<boolean> {
+  const next = iso(delayFor(ctx, kind, m.campaign_id));
+  let last: unknown = null;
+  for (let i = 0; i < 3; i++) {
+    try {
+      if (await rpc<boolean>('mark_message_sent', { p_message: m.id, p_day: ctx.day, p_next_send_at: next })) return true;
+      last = 'mark_message_sent вернул false';
+    } catch (e) {
+      last = e;
+    }
+    if (i < 2) await sleep(ctx.deps.retryDelayMs ?? 1000);
+  }
+  console.error('[send-tick] !!! СООБЩЕНИЕ ОТПРАВЛЕНО, НО НЕ ОТМЕЧЕНО sent', m.id, last instanceof Error ? last.message : last);
+  return false;
 }
 
 async function claim(
@@ -127,8 +163,8 @@ async function handleResult(
 ): Promise<void> {
   const table = TABLE[kind];
   if (r.ok) {
-    await rpc<boolean>('mark_message_sent', { p_message: m.id, p_day: ctx.day, p_next_send_at: iso(delayFor(ctx, kind, m.campaign_id)) });
-    ctx.stats.sent++;
+    if (await markSent(ctx, kind, m)) ctx.stats.sent++;
+    else ctx.stats.failed++;
     return;
   }
   const accountCol = kind === 'wa' ? 'wa_account_id' : 'email_account_id';
@@ -141,7 +177,7 @@ async function handleResult(
     case 'banned':
     case 'disconnected': {
       // Канал не работает: сообщение возвращается в очередь (уйдёт с другого номера/ящика).
-      await updateMessage(m.id, 'sending', { status: 'pending', claimed_at: null, [accountCol]: null });
+      await updateMessage(m.id, 'sending', { status: 'pending', claimed_at: null, attempted_at: null, [accountCol]: null });
       const status = kind === 'email' ? 'error' : r.kind;
       await updateAccount(table, acc.id, { status, last_error: r.message, next_send_at: null });
       ctx.stats.requeued++;
@@ -153,23 +189,26 @@ async function handleResult(
       ctx.stats.failed++;
       return;
     default: {
-      await updateMessage(m.id, 'sending', { status: 'failed', error: r.message });
+      // Временная ошибка (сеть, таймаут, 5xx/4xx): сообщение назад в очередь, счётчик ошибок аккаунта +1.
+      await updateMessage(m.id, 'sending', { status: 'pending', claimed_at: null, attempted_at: null, [accountCol]: null, error: r.message });
       const errors = acc.consecutive_errors + 1;
       const patch: Record<string, unknown> = { next_send_at: iso(delayFor(ctx, kind, m.campaign_id)), last_error: r.message };
       if (errors >= 3) {
-        patch.paused_until = iso(new Date(ctx.now.getTime() + HOUR));
+        patch.paused_until = iso(new Date(ctx.deps.now().getTime() + HOUR));
         patch.consecutive_errors = 0;
         patch.last_error = `Пауза на 1 час после 3 ошибок подряд: ${r.message}`;
       } else {
         patch.consecutive_errors = errors;
       }
       await updateAccount(table, acc.id, patch);
-      ctx.stats.failed++;
+      ctx.stats.requeued++;
     }
   }
 }
 
 async function sendForOwner(ctx: Ctx, owner: string, campaigns: CampaignRow[]): Promise<void> {
+  ctx.now = ctx.deps.now();
+  ctx.day = usageDay(ctx.now);
   const profile = await loadProfile(owner);
   if (!profile || accessState(profile, ctx.now) !== 'ok') return;
   await rpc<number>('skip_stopped_messages', { p_owner: owner });
@@ -185,6 +224,7 @@ async function sendForOwner(ctx: Ctx, owner: string, campaigns: CampaignRow[]): 
       const limit = warmupLimit(new Date(acc.connected_at ?? acc.created_at), acc.daily_limit, ctx.now);
       const m = await claim(ctx, 'whatsapp', acc.id, owner, waIds, limit);
       if (!m || (await stoppedAfterClaim(ctx, 'wa', acc.id, m))) continue;
+      if (!(await markAttempted(m.id))) continue;
       const r: SendResult = acc.instance_name
         ? await ctx.deps.sendWhatsApp(acc.instance_name, m.to_address, m.body).catch((e) => ({
             ok: false as const,
@@ -199,18 +239,29 @@ async function sendForOwner(ctx: Ctx, owner: string, campaigns: CampaignRow[]): 
   if (emailIds.length) {
     for (const acc of await ownerEmailAccounts(owner)) {
       if (!ready(acc, ctx.now)) continue;
+      if (!ctx.deps.secretKey) {
+        console.error('[send-tick] EMAIL_SECRET_KEY не задан — письма не отправляются');
+        break;
+      }
       let password: string;
       try {
-        if (!ctx.deps.secretKey) throw new Error('EMAIL_SECRET_KEY не задан');
         password = decryptSecret(acc.smtp_password_enc, ctx.deps.secretKey);
       } catch (e) {
         console.error('[send-tick] decrypt failed', acc.id, e instanceof Error ? e.message : e);
+        await updateAccount('email_accounts', acc.id, { status: 'error', last_error: 'Не удалось расшифровать пароль — подключите почту заново' });
         continue;
       }
       const m = await claim(ctx, 'email', acc.id, owner, emailIds, acc.daily_limit);
       if (!m || (await stoppedAfterClaim(ctx, 'email', acc.id, m))) continue;
+      if (!m.unsubscribe_token) {
+        await updateMessage(m.id, 'sending', { status: 'failed', error: 'Нет ссылки отписки' });
+        await updateAccount('email_accounts', acc.id, { next_send_at: iso(ctx.now) });
+        ctx.stats.failed++;
+        continue;
+      }
+      if (!(await markAttempted(m.id))) continue;
       const r = await ctx.deps
-        .sendEmail(acc, password, { to: m.to_address, subject: m.subject ?? '', body: m.body, unsubscribeToken: m.unsubscribe_token ?? '' })
+        .sendEmail(acc, password, { to: m.to_address, subject: m.subject ?? '', body: m.body, unsubscribeToken: m.unsubscribe_token })
         .catch((e) => ({ ok: false as const, kind: 'error' as const, message: String(e instanceof Error ? e.message : e).slice(0, 200) }));
       await handleResult(ctx, 'email', acc, m, r);
     }

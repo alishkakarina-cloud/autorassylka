@@ -20,6 +20,8 @@ describe('leadAddresses', () => {
       wa: null,
       email: 'a@x.kg',
     });
+    // «мобильный» без самого номера → как без мобильного: письмо уходит
+    expect(leadAddresses({ phone: null, phone_is_mobile: true, email: 'a@x.kg' }, 'both', 'wa_first')).toEqual({ wa: null, email: 'a@x.kg' });
     expect(leadAddresses({ phone: '+996555123456', phone_is_mobile: true, email: 'a@x.kg' }, 'both', 'both')).toEqual({
       wa: '+996555123456',
       email: 'a@x.kg',
@@ -104,5 +106,23 @@ describe.skipIf(!hasEnv)('materializeCampaign (live)', () => {
     const id = await f.campaign(o, { lead_filters: { notContacted: true } });
     expect(await materializeCampaign(id, deps)).toMatchObject({ started: true, total: 1 });
     expect((await f.messages(id)).map((m) => m.lead_id)).toEqual([ls[1].id]);
+  });
+});
+
+describe.skipIf(!hasEnv)('materializeCampaign: общий адрес у двух лидов (live)', () => {
+  const f = hasEnv ? fixtures('matdup') : (null as never);
+  afterAll(async () => {
+    if (hasEnv) await f.cleanup();
+  });
+
+  it('два лида с одним номером и одной почтой → по одному сообщению на адрес', async () => {
+    const o = await f.client();
+    const [a] = await f.leads(o, [{ mobile: true, email: true }]);
+    await f.leads(o, [{ mobile: true, phone: a.phone!, email: a.email!.toUpperCase() }]);
+    const id = await f.campaign(o, { channel: 'both' });
+    expect(await materializeCampaign(id, deps)).toMatchObject({ started: true, total: 2 });
+    const msgs = await f.messages(id);
+    expect(msgs.map((m) => m.channel).sort()).toEqual(['email', 'whatsapp']);
+    expect(msgs.map((m) => m.to_address).sort()).toEqual([a.email, a.phone].sort());
   });
 });

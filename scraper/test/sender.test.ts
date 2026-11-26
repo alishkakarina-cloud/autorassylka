@@ -44,6 +44,10 @@ describe('unit: классификация ошибок и письмо', () => 
     expect(classifyEvolutionError(401, 'Unauthorized').kind).toBe('disconnected');
     expect(classifyEvolutionError(400, '{"response":{"message":["Connection Closed"]}}').kind).toBe('disconnected');
     expect(classifyEvolutionError(500, 'boom').kind).toBe('error');
+    // «not found» без упоминания инстанса — не отключение.
+    expect(classifyEvolutionError(404, '{"message":"Not Found"}').kind).toBe('error');
+    expect(classifyEvolutionError(404, '{"response":{"message":["The c_1 instance does not exist"]}}').kind).toBe('disconnected');
+    expect(classifyEvolutionError(400, '{"response":{"message":[{"exists":false,"number":"1"}]}}').kind).toBe('no_whatsapp');
   });
 
   it('sendWhatsApp: номер без WhatsApp → no_whatsapp, отправка не вызывается', async () => {
@@ -78,9 +82,19 @@ describe('unit: классификация ошибок и письмо', () => 
 
   it('SMTP: ящик / получатель / прочее', () => {
     expect(classifyEmailError({ code: 'EAUTH', responseCode: 535 }).kind).toBe('disconnected');
-    expect(classifyEmailError({ code: 'ECONNECTION' }).kind).toBe('disconnected');
-    expect(classifyEmailError({ code: 'EENVELOPE', responseCode: 550 }).kind).toBe('recipient');
-    expect(classifyEmailError({ code: 'EMESSAGE', responseCode: 421 }).kind).toBe('error');
+    // Сеть/таймауты/4xx/554 — временные: ящик не переводится в error.
+    const transient = [
+      { code: 'ECONNECTION' },
+      { code: 'ETIMEDOUT' },
+      { code: 'ESOCKET' },
+      { code: 'EMESSAGE', responseCode: 421 },
+      { code: 'EENVELOPE', responseCode: 450 },
+      { code: 'EENVELOPE', responseCode: 451 },
+      { code: 'EENVELOPE', responseCode: 452 },
+      { code: 'EMESSAGE', responseCode: 554 },
+    ];
+    for (const e of transient) expect(classifyEmailError(e).kind).toBe('error');
+    for (const rc of [550, 553, 501]) expect(classifyEmailError({ code: 'EENVELOPE', responseCode: rc }).kind).toBe('recipient');
   });
 
   it('письмо: ссылка отписки в конце и заголовки List-Unsubscribe', () => {
@@ -117,9 +131,8 @@ describe.skipIf(!hasEnv)('runSendTick (live)', () => {
     const id = await f.campaign(owner);
     await materializeCampaign(id, { now: () => MONDAY, rnd: () => 0 });
     await f.addGlobalStop(ls[0].phone!);
-    // Свой стоп-лист в «ненормализованном» виде.
-    const p = ls[1].phone!;
-    f.ok(await f.admin.from('stop_list').insert({ owner_id: owner, value: `${p.slice(0, 4)} ${p.slice(4, 7)} ${p.slice(7)}`, kind: 'phone' }));
+    // Свой стоп-лист (значения хранятся нормализованными).
+    f.ok(await f.admin.from('stop_list').insert({ owner_id: owner, value: ls[1].phone!, kind: 'phone' }));
 
     const c = clock(MONDAY);
     const wa = fakeWa();
@@ -232,7 +245,7 @@ describe.skipIf(!hasEnv)('runSendTick (live)', () => {
     expect(msgs.every((m) => m.status === 'sent')).toBe(true);
   });
 
-  it('3 ошибки подряд → paused_until, остальные сообщения в pending', async () => {
+  it('3 временные ошибки подряд → paused_until, все сообщения остаются pending', async () => {
     const owner = await f.client();
     await f.leads(owner, [{ mobile: true }, { mobile: true }, { mobile: true }, { mobile: true }, { mobile: true }]);
     const acc = await f.wa(owner);
@@ -247,8 +260,10 @@ describe.skipIf(!hasEnv)('runSendTick (live)', () => {
     const { data: row } = await f.admin.from('wa_accounts').select('paused_until, status').eq('id', acc.id).single();
     expect(row!.status).toBe('connected');
     expect(new Date(row!.paused_until!).getTime()).toBe(MONDAY.getTime() + 2 * STEP + 3600_000);
-    const st = (await f.messages(id)).map((m) => m.status).sort();
-    expect(st).toEqual(['failed', 'failed', 'failed', 'pending', 'pending']);
+    // Временные ошибки: ничего не потеряно, повторялось одно и то же (самое старое) сообщение.
+    const st = (await f.messages(id)).map((m) => m.status);
+    expect(st).toEqual(['pending', 'pending', 'pending', 'pending', 'pending']);
+    expect(new Set(wa.calls.map((x) => x.to)).size).toBe(1);
   });
 
   it('доступ клиента истёк → 0 отправок, кампания остаётся running', async () => {
@@ -294,5 +309,90 @@ describe.skipIf(!hasEnv)('runSendTick (live)', () => {
     expect(by(sent[2].to)).toMatchObject({ status: 'pending', email_account_id: null });
     const { data: acc } = await f.admin.from('email_accounts').select('status, last_error').eq('id', accId).single();
     expect(acc).toMatchObject({ status: 'error', last_error: 'Неверный логин или пароль' });
+  });
+});
+
+describe.skipIf(!hasEnv)('runSendTick: исправления по ревью (live)', () => {
+  const f = hasEnv ? fixtures('sendfix') : (null as never);
+  afterAll(async () => {
+    if (hasEnv) await f.cleanup();
+  });
+  const base = (owner: string, c: ReturnType<typeof clock>, extra: object = {}) => ({
+    onlyOwners: [owner],
+    now: c.now,
+    rnd: () => 0,
+    sendWhatsApp: fakeWa().fn,
+    verifyEmail: async () => {},
+    secretKey: TEST_KEY,
+    ...extra,
+  });
+
+  it('пауза от момента отправки: медленный провайдер всё равно даёт ≥ паузы между сообщениями с номера', async () => {
+    const owner = await f.client();
+    await f.leads(owner, [{ mobile: true }, { mobile: true }, { mobile: true }]);
+    await f.wa(owner);
+    await f.campaign(owner, { wa_delay_min: 120, wa_delay_max: 120 });
+    const c = clock(MONDAY);
+    const spans: { start: number; end: number }[] = [];
+    const slow = async () => {
+      const start = c.now().getTime();
+      c.advance(100_000); // провайдер отвечал 100 с
+      spans.push({ start, end: c.now().getTime() });
+      return { ok: true as const, id: 'x' };
+    };
+    for (let i = 0; i < 6; i++) {
+      await runSendTick(base(owner, c, { sendWhatsApp: slow }));
+      c.advance(30_000);
+    }
+    expect(spans.length).toBeGreaterThanOrEqual(2);
+    for (let i = 1; i < spans.length; i++) expect(spans[i].start - spans[i - 1].end).toBeGreaterThanOrEqual(120_000);
+  });
+
+  it('зависшие sending: без attempted_at → pending, с attempted_at → failed без повтора', async () => {
+    const owner = await f.client();
+    await f.leads(owner, [{ mobile: true }, { mobile: true }]);
+    await f.wa(owner);
+    const id = await f.campaign(owner);
+    await materializeCampaign(id, { now: () => MONDAY, rnd: () => 0 });
+    const msgs = await f.messages(id);
+    const old = new Date(Date.now() - 11 * 60_000).toISOString();
+    f.ok(await f.admin.from('campaign_messages').update({ status: 'sending', claimed_at: old }).eq('id', msgs[0].id));
+    f.ok(await f.admin.from('campaign_messages').update({ status: 'sending', claimed_at: old, attempted_at: old }).eq('id', msgs[1].id));
+    const wa = fakeWa();
+    await runSendTick(base(owner, clock(SATURDAY), { sendWhatsApp: wa.fn })); // вне окна: только сброс зависших
+    expect(wa.calls.length).toBe(0);
+    const after = await f.messages(id);
+    expect(after.find((m) => m.id === msgs[0].id)!.status).toBe('pending');
+    expect(after.find((m) => m.id === msgs[1].id)).toMatchObject({
+      status: 'failed',
+      error: 'Неизвестно, ушло ли сообщение — не отправляем повторно',
+    });
+  });
+
+  it('email: нет токена отписки → failed без отправки; пароль не расшифровывается → ящик error', async () => {
+    let calls = 0;
+    const sendEmail = async () => {
+      calls++;
+      return { ok: true as const, id: 'x' };
+    };
+    const owner = await f.client();
+    await f.leads(owner, [{ email: true }]);
+    await f.emailAccount(owner);
+    const id = await f.campaign(owner, { channel: 'email' });
+    await materializeCampaign(id, { now: () => MONDAY, rnd: () => 0 });
+    f.ok(await f.admin.from('campaign_messages').update({ unsubscribe_token: null }).eq('campaign_id', id));
+    await runSendTick(base(owner, clock(MONDAY), { sendEmail }));
+    expect(calls).toBe(0);
+    expect((await f.messages(id))[0]).toMatchObject({ status: 'failed', error: 'Нет ссылки отписки' });
+
+    const owner2 = await f.client();
+    await f.leads(owner2, [{ email: true }]);
+    const acc2 = await f.emailAccount(owner2);
+    const id2 = await f.campaign(owner2, { channel: 'email' });
+    await runSendTick(base(owner2, clock(MONDAY), { sendEmail, secretKey: Buffer.alloc(32, 7).toString('base64') }));
+    expect(calls).toBe(0);
+    const { data: acc } = await f.admin.from('email_accounts').select('status, last_error').eq('id', acc2).single();
+    expect(acc).toMatchObject({ status: 'error', last_error: 'Не удалось расшифровать пароль — подключите почту заново' });
+    expect((await f.messages(id2))[0].status).toBe('pending');
   });
 });

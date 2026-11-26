@@ -63,6 +63,8 @@ export function fixtures(tag: string) {
     mobile?: boolean;
     landline?: boolean;
     email?: string | boolean;
+    /** Свой номер (например, общий с другим лидом). */
+    phone?: string;
     searchId?: string | null;
   }
 
@@ -70,7 +72,7 @@ export function fixtures(tag: string) {
   async function leads(owner: string, specs: LeadSpec[]): Promise<{ id: string; phone: string | null; email: string | null }[]> {
     const out: { id: string; phone: string | null; email: string | null }[] = [];
     for (const s of specs) {
-      const phone = s.mobile || s.landline ? await freshPhone() : null;
+      const phone = s.phone ?? (s.mobile || s.landline ? await freshPhone() : null);
       const email = s.email === true ? `${tag}-${RUN}-${n++}@example.com` : typeof s.email === 'string' ? s.email : null;
       const b = ok(
         await admin

@@ -42,7 +42,8 @@ export function leadAddresses(
   channel: string,
   bothMode: string,
 ): { wa: string | null; email: string | null } {
-  const isMobile = l.phone_is_mobile === true;
+  // «Мобильный» без самого номера — считаем, что мобильного нет (иначе wa_first оставил бы лида без писем).
+  const isMobile = l.phone_is_mobile === true && normalizePhone(l.phone) !== null;
   const wa = (channel === 'whatsapp' || channel === 'both') && isMobile ? normalizePhone(l.phone) : null;
   let email = channel === 'email' || channel === 'both' ? normalizeEmail(l.email) : null;
   if (channel === 'both' && bothMode === 'wa_first' && isMobile) email = null;
@@ -99,6 +100,25 @@ async function loadLeads(c: CampaignRow): Promise<LeadRow[]> {
     if (rows.length < PAGE) break;
   }
   return out.filter((l) => !contacted.has(l.lead_id));
+}
+
+/** Адреса, по которым у кампании уже есть сообщения (повторная материализация). */
+async function existingAddresses(campaignId: string): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (let from = 0; ; from += PAGE) {
+    const rows = check(
+      await sdb()
+        .from('campaign_messages')
+        .select('channel, to_address, lead_id')
+        .eq('campaign_id', campaignId)
+        .order('id')
+        .range(from, from + PAGE - 1),
+      'existing addresses',
+    ) as { channel: string; to_address: string }[];
+    rows.forEach((r) => out.add(`${r.channel}|${r.to_address}`));
+    if (rows.length < PAGE) break;
+  }
+  return out;
 }
 
 function templateError(c: CampaignRow): string | null {
@@ -160,10 +180,20 @@ export async function materializeCampaign(id: string, deps: MaterializeDeps = de
   }
 
   const leads = await loadLeads(c);
+  // Один адрес — одно сообщение в кампании по каналу (у разных лидов бывает общий номер/почта).
+  const seen = await existingAddresses(c.id);
+  const fresh = (channel: string, addr: string) => {
+    const k = `${channel}|${addr}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  };
   const rows: Record<string, unknown>[] = [];
   for (const l of leads) {
     const vars = { название: l.name ?? '', город: l.city ?? '', категория: l.category ?? '' };
     const a = leadAddresses(l, c.channel, c.both_mode);
+    if (a.wa && !fresh('whatsapp', a.wa)) a.wa = null;
+    if (a.email && !fresh('email', a.email)) a.email = null;
     if (a.wa) {
       rows.push({
         campaign_id: c.id,

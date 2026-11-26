@@ -149,17 +149,23 @@ export function buildMail(acc: SendEmailAccount, msg: OutgoingEmail, appUrl?: st
   };
 }
 
-const ACCOUNT_CODES = ['EAUTH', 'ECONNECTION', 'ETIMEDOUT', 'ECONNREFUSED', 'ESOCKET', 'EDNS', 'ETLS', 'NOKEY', 'EPRIVATE'];
-const RECIPIENT_CODES = [550, 551, 553, 501, 552, 554];
+/** Ящик настроен неверно (только явные сигналы): статус ящика error, сообщение — назад в очередь. */
+const ACCOUNT_CODES = ['EAUTH', 'NOKEY', 'EPRIVATE'];
+const ACCOUNT_RESPONSES = [530, 534, 535];
+/** Явная ошибка адреса получателя → сообщение failed. */
+const RECIPIENT_RESPONSES = [550, 553, 501];
 
-/** Ошибка SMTP → ящик (вернуть в очередь), получатель (failed) или прочее. */
+/**
+ * Ошибка SMTP → ящик (error, сообщение в очередь), получатель (failed) или временная
+ * (таймаут, сеть, 4xx, 554 и прочее: сообщение в очередь, счётчик ошибок ящика +1).
+ */
 export function classifyEmailError(e: unknown): { kind: 'disconnected' | 'recipient' | 'error'; message: string } {
   const code = String((e as { code?: unknown })?.code ?? '');
   const rc = Number((e as { responseCode?: unknown })?.responseCode ?? 0);
-  if (ACCOUNT_CODES.includes(code) || rc === 535 || rc === 534 || rc === 530) {
-    return { kind: 'disconnected', message: code === 'EPRIVATE' ? 'Недопустимый адрес сервера' : friendlyEmailError(e) };
+  if (ACCOUNT_CODES.includes(code) || ACCOUNT_RESPONSES.includes(rc)) {
+    return { kind: 'disconnected', message: code === 'EPRIVATE' ? 'Недопустимый адрес сервера' : friendlyEmailError({ code: code || 'EAUTH' }) };
   }
-  if (RECIPIENT_CODES.includes(rc) || code === 'EENVELOPE') {
+  if (RECIPIENT_RESPONSES.includes(rc) || (code === 'EENVELOPE' && !rc)) {
     return { kind: 'recipient', message: `Адрес не принят сервером (${rc || code})` };
   }
   const text = e instanceof Error ? e.message : String(e);
