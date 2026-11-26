@@ -41,13 +41,13 @@ docker compose down       # остановить (данные сохраняю�
 Evolution закреплён на `v2.3.8` (последняя стабильная на момент настройки). n8n — `2.49.5`.
 
 ## Восстановление n8n
-Если папка `docker/data/n8n` потерялась или n8n поставлен заново, сценарии нужно загрузить обратно из репозитория (папка `n8n/workflows/`: `evolution-webhook.json`, `wa-connect.json` и `search-runner.json`).
+Если папка `docker/data/n8n` потерялась или n8n поставлен заново, сценарии нужно загрузить обратно из репозитория (папка `n8n/workflows/`: `evolution-webhook.json`, `wa-connect.json`, `search-runner.json` и `send-ticker.json`).
 
 Способ через браузер (проще всего):
 1. Открой http://localhost:5678 и войди (логин и пароль — в сейфе: `AUTORASSYLKA_N8N_EMAIL`, `AUTORASSYLKA_N8N_PASSWORD`).
 2. Workflows → меню «⋯» рядом с кнопкой создания → **Import from file**.
-3. Выбери файл, повтори для остальных (всего три).
-4. Открой каждый сценарий и переключи тумблер **Active** в положение «включено». **Все три сценария должны быть Active**, иначе рассылка, подключение WhatsApp и сбор базы (`search-runner`) не заработают.
+3. Выбери файл, повтори для остальных (всего четыре).
+4. Открой каждый сценарий и переключи тумблер **Active** в положение «включено». **Все четыре сценария (`wa-connect`, `evolution-webhook`, `search-runner`, `send-ticker`) должны быть Active**, иначе не заработают подключение WhatsApp, приём ответов, сбор базы (`search-runner`) и отправка рассылки (`send-ticker`, будит воркер раз в минуту).
 
 Внимание: импорт поверх уже работающих сценариев создаёт копии или перезаписывает их — делай это только при восстановлении.
 
@@ -63,6 +63,8 @@ Evolution закреплён на `v2.3.8` (последняя стабильн�
 | `EVO_DB_PASSWORD` | сейф: `AUTORASSYLKA_EVO_DB_PASSWORD` |
 | `SUPABASE_URL` | `NEXT_PUBLIC_SUPABASE_URL` из `.env.local` проекта |
 | `SUPABASE_SERVICE_ROLE_KEY` | `SUPABASE_SERVICE_ROLE_KEY` из `.env.local` проекта |
+| `EMAIL_SECRET_KEY` | тот же ключ, что в Vercel и `.env.local` (шифрует пароли почтовых ящиков; менять нельзя, иначе ящики придётся подключать заново) |
+| `PUBLIC_APP_URL` | адрес сайта для ссылок отписки; уже прописан в `docker-compose.yml` (`https://autorassylka.vercel.app`), в `.env` задавать не нужно |
 
 После правки `.env` примени: `docker compose up -d`.
 
