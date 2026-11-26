@@ -97,3 +97,23 @@ export async function setBlocked(id: string, blocked: boolean): Promise<ActionRe
   revalidatePath(`/admin/clients/${id}`);
   return { ok: true };
 }
+
+export async function setWaDailyLimit(id: string, limit: number): Promise<ActionResult> {
+  await requireAccess({ admin: true });
+  if (!clientIdSchema.safeParse(id).success) return { ok: false, error: "Неверный номер" };
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+    return { ok: false, error: "Лимит должен быть от 1 до 200" };
+  }
+  const admin = createAdminClient();
+  const { data: acc, error: accErr } = await admin.from("wa_accounts").select("id, owner_id").eq("id", id).maybeSingle();
+  if (accErr || !acc) return { ok: false, error: "Номер не найден" };
+  // только номера клиентов, не админов
+  const { data: owner } = await admin.from("profiles").select("id").eq("id", acc.owner_id).eq("role", "client").maybeSingle();
+  if (!owner) return { ok: false, error: "Номер не найден" };
+
+  const { data, error } = await admin.from("wa_accounts").update({ daily_limit: limit }).eq("id", id).select("id");
+  if (error || !data?.length) return { ok: false, error: "Не удалось сохранить" };
+
+  revalidatePath(`/admin/clients/${acc.owner_id}`);
+  return { ok: true };
+}

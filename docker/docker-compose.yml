@@ -47,6 +47,7 @@ services:
       - WEBHOOK_GLOBAL_URL=http://n8n:5678/webhook/evolution
       - WEBHOOK_EVENTS_QRCODE_UPDATED=true
       - WEBHOOK_EVENTS_CONNECTION_UPDATE=true
+      - WEBHOOK_EVENTS_MESSAGES_UPSERT=true
       - TZ=Asia/Bishkek
     volumes:
       - evolution_instances:/evolution/instances
@@ -82,6 +83,9 @@ services:
       - IG_SESSIONID=${IG_SESSIONID:-}
       - DEBUG_ROUTES=${DEBUG_ROUTES:-0}
       - EMAIL_SECRET_KEY=${EMAIL_SECRET_KEY}
+      - EVOLUTION_URL=http://evolution:8080
+      - EVOLUTION_API_KEY=${EVOLUTION_API_KEY}
+      - PUBLIC_APP_URL=https://autorassylka.vercel.app
       - TZ=Asia/Bishkek
     shm_size: 1gb
     healthcheck:

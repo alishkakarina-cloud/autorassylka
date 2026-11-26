@@ -81,9 +81,14 @@ export default function Page() {
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
       <div className="mb-6 flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Кампании</h1>
-        <Button asChild>
-          <Link href="/app/campaigns/new">Новая кампания</Link>
-        </Button>
+        <div className="flex gap-2">
+          <Button asChild variant="outline">
+            <Link href="/app/campaigns/stop-list">Стоп-лист</Link>
+          </Button>
+          <Button asChild>
+            <Link href="/app/campaigns/new">Новая кампания</Link>
+          </Button>
+        </div>
       </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <List />
