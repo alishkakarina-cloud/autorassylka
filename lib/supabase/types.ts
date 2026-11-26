@@ -95,6 +95,287 @@ export type Database = {
         }
         Relationships: []
       }
+      campaign_messages: {
+        Row: {
+          body: string
+          campaign_id: string
+          channel: string
+          claimed_at: string | null
+          created_at: string
+          email_account_id: string | null
+          error: string | null
+          id: string
+          lead_id: string
+          owner_id: string
+          sent_at: string | null
+          status: string
+          subject: string | null
+          to_address: string
+          unsubscribe_token: string | null
+          wa_account_id: string | null
+        }
+        Insert: {
+          body: string
+          campaign_id: string
+          channel: string
+          claimed_at?: string | null
+          created_at?: string
+          email_account_id?: string | null
+          error?: string | null
+          id?: string
+          lead_id: string
+          owner_id: string
+          sent_at?: string | null
+          status?: string
+          subject?: string | null
+          to_address: string
+          unsubscribe_token?: string | null
+          wa_account_id?: string | null
+        }
+        Update: {
+          body?: string
+          campaign_id?: string
+          channel?: string
+          claimed_at?: string | null
+          created_at?: string
+          email_account_id?: string | null
+          error?: string | null
+          id?: string
+          lead_id?: string
+          owner_id?: string
+          sent_at?: string | null
+          status?: string
+          subject?: string | null
+          to_address?: string
+          unsubscribe_token?: string | null
+          wa_account_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_messages_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_messages_email_account_id_fkey"
+            columns: ["email_account_id"]
+            isOneToOne: false
+            referencedRelation: "email_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_messages_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_messages_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "my_leads"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "campaign_messages_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_messages_wa_account_id_fkey"
+            columns: ["wa_account_id"]
+            isOneToOne: false
+            referencedRelation: "wa_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaigns: {
+        Row: {
+          both_mode: string
+          channel: string
+          country: string
+          created_at: string
+          days: number[]
+          email_delay_max: number
+          email_delay_min: number
+          email_subject: string | null
+          email_template: string | null
+          finished_at: string | null
+          hour_from: number
+          hour_to: number
+          id: string
+          lead_filters: Json
+          name: string
+          note: string | null
+          owner_id: string
+          search_ids: string[]
+          start_at: string | null
+          started_at: string | null
+          status: string
+          total: number
+          wa_delay_max: number
+          wa_delay_min: number
+          wa_template: string | null
+        }
+        Insert: {
+          both_mode?: string
+          channel: string
+          country: string
+          created_at?: string
+          days?: number[]
+          email_delay_max?: number
+          email_delay_min?: number
+          email_subject?: string | null
+          email_template?: string | null
+          finished_at?: string | null
+          hour_from?: number
+          hour_to?: number
+          id?: string
+          lead_filters?: Json
+          name: string
+          note?: string | null
+          owner_id: string
+          search_ids?: string[]
+          start_at?: string | null
+          started_at?: string | null
+          status?: string
+          total?: number
+          wa_delay_max?: number
+          wa_delay_min?: number
+          wa_template?: string | null
+        }
+        Update: {
+          both_mode?: string
+          channel?: string
+          country?: string
+          created_at?: string
+          days?: number[]
+          email_delay_max?: number
+          email_delay_min?: number
+          email_subject?: string | null
+          email_template?: string | null
+          finished_at?: string | null
+          hour_from?: number
+          hour_to?: number
+          id?: string
+          lead_filters?: Json
+          name?: string
+          note?: string | null
+          owner_id?: string
+          search_ids?: string[]
+          start_at?: string | null
+          started_at?: string | null
+          status?: string
+          total?: number
+          wa_delay_max?: number
+          wa_delay_min?: number
+          wa_template?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaigns_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_accounts: {
+        Row: {
+          consecutive_errors: number
+          created_at: string
+          daily_limit: number
+          from_email: string
+          from_name: string
+          id: string
+          label: string | null
+          last_error: string | null
+          next_send_at: string | null
+          owner_id: string
+          paused_until: string | null
+          smtp_host: string
+          smtp_password_enc: string
+          smtp_port: number
+          smtp_secure: boolean
+          smtp_user: string
+          status: string
+          verified_at: string | null
+        }
+        Insert: {
+          consecutive_errors?: number
+          created_at?: string
+          daily_limit?: number
+          from_email: string
+          from_name: string
+          id?: string
+          label?: string | null
+          last_error?: string | null
+          next_send_at?: string | null
+          owner_id: string
+          paused_until?: string | null
+          smtp_host: string
+          smtp_password_enc: string
+          smtp_port: number
+          smtp_secure: boolean
+          smtp_user: string
+          status?: string
+          verified_at?: string | null
+        }
+        Update: {
+          consecutive_errors?: number
+          created_at?: string
+          daily_limit?: number
+          from_email?: string
+          from_name?: string
+          id?: string
+          label?: string | null
+          last_error?: string | null
+          next_send_at?: string | null
+          owner_id?: string
+          paused_until?: string | null
+          smtp_host?: string
+          smtp_password_enc?: string
+          smtp_port?: number
+          smtp_secure?: boolean
+          smtp_user?: string
+          status?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_accounts_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      global_stop_list: {
+        Row: {
+          created_at: string
+          kind: string | null
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          kind?: string | null
+          value: string
+        }
+        Update: {
+          created_at?: string
+          kind?: string | null
+          value?: string
+        }
+        Relationships: []
+      }
       leads: {
         Row: {
           business_id: string
@@ -306,10 +587,78 @@ export type Database = {
           },
         ]
       }
+      stop_list: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string | null
+          owner_id: string
+          reason: string | null
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind?: string | null
+          owner_id: string
+          reason?: string | null
+          value: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string | null
+          owner_id?: string
+          reason?: string | null
+          value?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stop_list_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      usage_daily: {
+        Row: {
+          account_id: string
+          account_kind: string
+          day: string
+          owner_id: string
+          sent: number
+        }
+        Insert: {
+          account_id: string
+          account_kind: string
+          day: string
+          owner_id: string
+          sent?: number
+        }
+        Update: {
+          account_id?: string
+          account_kind?: string
+          day?: string
+          owner_id?: string
+          sent?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "usage_daily_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wa_accounts: {
         Row: {
           connect_started_at: string
           connected_at: string | null
+          consecutive_errors: number
           created_at: string | null
           daily_limit: number
           delete_requested: boolean
@@ -317,7 +666,9 @@ export type Database = {
           instance_name: string | null
           label: string | null
           last_error: string | null
+          next_send_at: string | null
           owner_id: string
+          paused_until: string | null
           phone: string | null
           qr_base64: string | null
           qr_updated_at: string | null
@@ -326,6 +677,7 @@ export type Database = {
         Insert: {
           connect_started_at?: string
           connected_at?: string | null
+          consecutive_errors?: number
           created_at?: string | null
           daily_limit?: number
           delete_requested?: boolean
@@ -333,7 +685,9 @@ export type Database = {
           instance_name?: string | null
           label?: string | null
           last_error?: string | null
+          next_send_at?: string | null
           owner_id: string
+          paused_until?: string | null
           phone?: string | null
           qr_base64?: string | null
           qr_updated_at?: string | null
@@ -342,6 +696,7 @@ export type Database = {
         Update: {
           connect_started_at?: string
           connected_at?: string | null
+          consecutive_errors?: number
           created_at?: string | null
           daily_limit?: number
           delete_requested?: boolean
@@ -349,7 +704,9 @@ export type Database = {
           instance_name?: string | null
           label?: string | null
           last_error?: string | null
+          next_send_at?: string | null
           owner_id?: string
+          paused_until?: string | null
           phone?: string | null
           qr_base64?: string | null
           qr_updated_at?: string | null
@@ -444,6 +801,10 @@ export type Database = {
       has_lead_for_business: { Args: { p_business: string }; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
       lead_quota_left: { Args: { p_owner: string }; Returns: number }
+      messages_sent_today: {
+        Args: { p_day: string; p_owner: string }
+        Returns: number
+      }
       wa_slots_left: { Args: never; Returns: number }
     }
     Enums: {
