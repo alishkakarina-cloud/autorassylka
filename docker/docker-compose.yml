@@ -81,6 +81,7 @@ services:
       - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
       - IG_SESSIONID=${IG_SESSIONID:-}
       - DEBUG_ROUTES=${DEBUG_ROUTES:-0}
+      - EMAIL_SECRET_KEY=${EMAIL_SECRET_KEY}
       - TZ=Asia/Bishkek
     shm_size: 1gb
     healthcheck:

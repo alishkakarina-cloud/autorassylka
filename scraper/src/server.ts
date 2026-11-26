@@ -4,7 +4,8 @@ import { searchGoogle } from './sources/google';
 import { enrichFromWebsite } from './enrich/website';
 import { createInstagramClient } from './enrich/instagram';
 import { runSearch, type RunDeps } from './runner';
-import { loadSearch, failRunningSearches } from './db';
+import { loadSearch, failRunningSearches, loadEmailAccount } from './db';
+import { verifyEmailAccount } from './send/email';
 
 interface DgisBody {
   niche?: string;
@@ -27,6 +28,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Поиски, которые сейчас выполняются в этом процессе: повторный запрос того же id → 409. */
 const runningSearches = new Set<string>();
+const verifyingEmails = new Set<string>();
 
 export function buildServer(opts: { runDeps?: RunDeps } = {}) {
   const debugRoutes = process.env.DEBUG_ROUTES === '1';
@@ -115,6 +117,27 @@ export function buildServer(opts: { runDeps?: RunDeps } = {}) {
       return reply.code(202).send({ accepted: true });
     } finally {
       if (!started) runningSearches.delete(searchId);
+    }
+  });
+  // Проверка почтового ящика клиента (SMTP verify + тестовое письмо). Отвечаем сразу (202).
+  app.post<{ Body: { id?: unknown } }>('/jobs/verify-email', async (req, reply) => {
+    const raw = req.body?.id;
+    if (typeof raw !== 'string' || !UUID.test(raw)) return reply.code(400).send({ error: 'id — uuid' });
+    const id = raw.toLowerCase();
+    if (verifyingEmails.has(id)) return reply.code(409).send({ error: 'проверка уже идёт' });
+    verifyingEmails.add(id);
+    let started = false;
+    try {
+      const acc = await loadEmailAccount(id);
+      if (!acc) return reply.code(404).send({ error: 'ящик не найден' });
+      if (acc.status !== 'verifying') return reply.code(409).send({ error: `статус ящика: ${acc.status}` });
+      started = true;
+      verifyEmailAccount(id)
+        .catch((e) => console.error('verifyEmailAccount failed', id, e))
+        .finally(() => verifyingEmails.delete(id));
+      return reply.code(202).send({ accepted: true });
+    } finally {
+      if (!started) verifyingEmails.delete(id);
     }
   });
   return app;

@@ -436,3 +436,35 @@ export async function insertLeads(ownerId: string, searchId: string, businessIds
   ) as { id: string }[] | null;
   return data?.length ?? 0;
 }
+
+// ---------- email_accounts ----------
+
+export interface EmailAccountRow {
+  id: string;
+  owner_id: string;
+  from_name: string;
+  from_email: string;
+  smtp_host: string;
+  smtp_port: number;
+  smtp_secure: boolean;
+  smtp_user: string;
+  smtp_password_enc: string;
+  status: string;
+}
+
+export async function loadEmailAccount(id: string): Promise<EmailAccountRow | null> {
+  const data = check(
+    await db()
+      .from('email_accounts')
+      .select('id, owner_id, from_name, from_email, smtp_host, smtp_port, smtp_secure, smtp_user, smtp_password_enc, status')
+      .eq('id', id)
+      .maybeSingle(),
+    'loadEmailAccount',
+  );
+  return (data as EmailAccountRow | null) ?? null;
+}
+
+/** Результат проверки: только из verifying (если ящик удалён или уже обработан — не трогаем). */
+export async function saveEmailVerifyResult(id: string, patch: Record<string, unknown>): Promise<void> {
+  check(await db().from('email_accounts').update(patch).eq('id', id).eq('status', 'verifying'), 'saveEmailVerify');
+}

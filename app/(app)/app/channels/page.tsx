@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { requireAccess } from "@/lib/access";
 import { createServerClient } from "@/lib/supabase/server";
+import { EMAIL_ACCOUNT_COLUMNS, type EmailAccount } from "@/lib/email-accounts";
+import { EmailAccounts } from "./email-accounts";
 import { WaConnect } from "./wa-connect";
 
 async function WhatsAppSection() {
@@ -15,6 +17,24 @@ async function WhatsAppSection() {
   return <WaConnect ownerId={me.id} initialRows={rows ?? []} maxAccounts={me.max_wa_accounts} />;
 }
 
+async function EmailSection() {
+  const me = await requireAccess();
+  const supabase = await createServerClient();
+  const { data: rows, error } = await supabase
+    .from("email_accounts")
+    .select(EMAIL_ACCOUNT_COLUMNS)
+    .eq("owner_id", me.id)
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(`Не удалось загрузить ящики: ${error.message}`);
+  return (
+    <EmailAccounts
+      ownerId={me.id}
+      initialRows={(rows ?? []) as unknown as EmailAccount[]}
+      maxAccounts={me.max_email_accounts}
+    />
+  );
+}
+
 export default function ChannelsPage() {
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
@@ -22,6 +42,10 @@ export default function ChannelsPage() {
       <h2 className="mt-6 mb-4 text-lg font-medium">WhatsApp</h2>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <WhatsAppSection />
+      </Suspense>
+      <h2 className="mt-10 mb-4 text-lg font-medium">Почта</h2>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
+        <EmailSection />
       </Suspense>
     </main>
   );
