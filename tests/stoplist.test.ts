@@ -13,7 +13,7 @@ const workflow = JSON.parse(readFileSync("n8n/workflows/evolution-webhook.json",
 const n8nCode: string = workflow.nodes.find((n: { name: string }) => n.name === "Обновить wa_accounts").parameters.jsCode;
 
 function extractFn(src: string): string {
-  const m = src.match(/\/\/ <isStopMessage>\n([\s\S]*?)\/\/ <\/isStopMessage>/);
+  const m = src.replace(/\r\n/g, "\n").match(/\/\/ <isStopMessage>\n([\s\S]*?)\/\/ <\/isStopMessage>/);
   if (!m) throw new Error("isStopMessage markers not found");
   return m[1];
 }
@@ -31,6 +31,9 @@ describe("копия функции в n8n", () => {
   it("не разошлась с lib/stoplist.ts", () => {
     const lib = extractFn(readFileSync("lib/stoplist.ts", "utf8")).replace("(text: unknown): boolean", "(text)");
     expect(extractFn(n8nCode).trim()).toBe(lib.trim());
+  });
+  it("в Code-узле не потерян обратный слэш в regexp цифр", () => {
+    expect(n8nCode).toContain("replace(/" + String.fromCharCode(92) + "D/g");
   });
   it("даёт те же ответы на общих примерах", () => {
     const fn = new Function(`${extractFn(n8nCode)}\nreturn isStopMessage;`)() as (t: unknown) => boolean;
@@ -100,6 +103,14 @@ describe("normalizeStopInput", () => {
   });
   it("email → trim + lower-case", () => {
     expect(normalizeStopInput("  Foo@Example.COM ")).toEqual({ value: "foo@example.com", kind: "email" });
+  });
+  it("страна по умолчанию: местные форматы KG / KZ / RU", () => {
+    expect(normalizeStopInput("0555 123 456", "KG")).toEqual({ value: "+996555123456", kind: "phone" });
+    expect(normalizeStopInput("0555 123 456")).toEqual({ value: "+996555123456", kind: "phone" });
+    expect(normalizeStopInput("8 701 234 56 78", "KZ")).toEqual({ value: "+77012345678", kind: "phone" });
+    expect(normalizeStopInput("8 (912) 345-67-89", "RU")).toEqual({ value: "+79123456789", kind: "phone" });
+    expect(normalizeStopInput("+7 912 345 67 89", "KG")).toEqual({ value: "+79123456789", kind: "phone" });
+    expect(normalizeStopInput("0555 123 456", "XX")).toEqual({ value: "+996555123456", kind: "phone" });
   });
   it("мусор → null", () => {
     for (const s of ["", "   ", "abc", "123", "a@b", "@example.com"]) expect(normalizeStopInput(s)).toBeNull();
@@ -219,22 +230,65 @@ describe("отписка по токену (живая БД)", () => {
     expect(await unsubscribeByToken(admin, "a".repeat(40) + "'; drop")).toBe(false);
   });
 
-  it("route handler: POST one-click → 200, GET-страница, плохой токен → 404", async () => {
-    const { POST } = await import("@/app/u/[token]/route");
+  it("route: GET ничего не меняет и показывает подтверждение; POST отписывает; повтор идемпотентен", async () => {
+    const { GET, POST } = await import("@/app/u/[token]/route");
     const phone = `+99655${Math.floor(1000000 + Math.random() * 8999999)}`;
     phones.push(phone);
     const m = await addMsg(a.id, await newLead(a.id), "whatsapp", phone);
-    const ok = await POST(new Request("http://x/u/t", { method: "POST" }), { params: Promise.resolve({ token: m.token }) });
-    expect(ok.status).toBe(200);
-    expect((await msgStatus(m.id))?.status).toBe("skipped");
-    const bad = await POST(new Request("http://x/u/t", { method: "POST" }), { params: Promise.resolve({ token: "nope-nope-nope-nope-nope" }) });
-    expect(bad.status).toBe(404);
-    const { GET } = await import("@/app/u/[token]/route");
-    const page = await GET(new Request("http://x/u/t"), { params: Promise.resolve({ token: m.token }) });
+    const ctx = { params: Promise.resolve({ token: m.token }) };
+
+    const page = await GET(new Request("http://x/u/t"), ctx);
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain("Вы отписались от рассылки. Больше писем не будет.");
-    const badPage = await GET(new Request("http://x/u/t"), { params: Promise.resolve({ token: "nope-nope-nope-nope-nope" }) });
-    expect(await badPage.text()).toContain("Ссылка недействительна");
+    const html = await page.text();
+    expect(html).toContain("Отписаться от рассылки?");
+    expect(html).toContain("Подтвердить отписку");
+    expect(html).toContain('method="post"');
+    expect((await msgStatus(m.id))?.status).toBe("pending");
+    expect((await admin.from("global_stop_list").select("value").eq("value", phone)).data).toHaveLength(0);
+    expect((await admin.from("stop_list").select("id").eq("value", phone)).data).toHaveLength(0);
+
+    // форма и RFC 8058 one-click
+    const form = await POST(
+      new Request("http://x/u/t", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "" }),
+      ctx,
+    );
+    expect(form.status).toBe(200);
+    expect(await form.text()).toContain("Вы отписались от рассылки. Больше писем не будет.");
+    expect((await msgStatus(m.id))?.status).toBe("skipped");
+    const oneClick = await POST(
+      new Request("http://x/u/t", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "List-Unsubscribe=One-Click" }),
+      ctx,
+    );
+    expect(oneClick.status).toBe(200);
+    expect((await admin.from("global_stop_list").select("value").eq("value", phone)).data).toHaveLength(1);
+    expect((await admin.from("stop_list").select("id").eq("value", phone)).data).toHaveLength(1);
+  });
+
+  it("route: неверный токен → «Ссылка недействительна» и на GET, и на POST", async () => {
+    const { GET, POST } = await import("@/app/u/[token]/route");
+    const ctx = { params: Promise.resolve({ token: "nope-nope-nope-nope-nope" }) };
+    const g = await GET(new Request("http://x/u/t"), ctx);
+    expect(g.status).toBe(404);
+    expect(await g.text()).toContain("Ссылка недействительна");
+    const p = await POST(new Request("http://x/u/t", { method: "POST" }), ctx);
+    expect(p.status).toBe(404);
+    expect(await p.text()).toContain("Ссылка недействительна");
+  });
+
+  it("адрес в сообщении нормализуется: email в другом регистре, телефон с пробелами", async () => {
+    const e = `Mixed-${randomUUID()}@Example.com`;
+    const low = e.toLowerCase();
+    const m = await addMsg(a.id, await newLead(a.id), "email", low);
+    expect(await unsubscribeByToken(admin, m.token)).toBe(true);
+    expect((await admin.from("global_stop_list").select("value").eq("value", low)).data).toHaveLength(1);
+    await admin.from("global_stop_list").delete().eq("value", low);
+    const { applyUnsubscribe } = await import("@/lib/stoplist");
+    const phone = `+99655${Math.floor(1000000 + Math.random() * 8999999)}`;
+    phones.push(phone);
+    const pm = await addMsg(a.id, await newLead(a.id), "whatsapp", phone);
+    await applyUnsubscribe(admin, { value: ` ${phone.slice(0, 4)} ${phone.slice(4)} `, kind: "phone", ownerId: a.id, reason: "t" });
+    expect((await admin.from("global_stop_list").select("value").eq("value", phone)).data).toHaveLength(1);
+    expect((await msgStatus(pm.id))?.status).toBe("skipped");
   });
 
   it("клиент B не видит стоп-лист клиента A; общий список клиенту недоступен", async () => {

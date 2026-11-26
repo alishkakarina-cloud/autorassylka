@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { STOP_COUNTRIES } from "@/lib/stoplist";
 import { addStopEntry, removeStopEntry } from "./actions";
 
 export type StopRow = { id: string; value: string; kind: string | null; reason: string | null; created_at: string };
@@ -12,6 +13,7 @@ export type StopRow = { id: string; value: string; kind: string | null; reason: 
 export function StopListManager({ rows }: { rows: StopRow[] }) {
   const router = useRouter();
   const [value, setValue] = useState("");
+  const [country, setCountry] = useState<string>("KG");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -19,7 +21,7 @@ export function StopListManager({ rows }: { rows: StopRow[] }) {
     e.preventDefault();
     setError(null);
     startTransition(async () => {
-      const res = await addStopEntry(value);
+      const res = await addStopEntry(value, country);
       if (res.ok) {
         setValue("");
         toast.success("Добавлено в стоп-лист");
@@ -42,6 +44,21 @@ export function StopListManager({ rows }: { rows: StopRow[] }) {
   return (
     <div className="space-y-6">
       <form onSubmit={add} className="flex flex-col gap-2 sm:flex-row">
+        <label htmlFor="stop-country" className="sr-only">
+          Страна для номера
+        </label>
+        <select
+          id="stop-country"
+          value={country}
+          onChange={(e) => setCountry(e.target.value)}
+          className="h-9 rounded-md border bg-background px-2 text-sm"
+        >
+          {STOP_COUNTRIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
         <label htmlFor="stop-value" className="sr-only">
           Телефон или email
         </label>
@@ -49,7 +66,7 @@ export function StopListManager({ rows }: { rows: StopRow[] }) {
           id="stop-value"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="+996 555 123 456 или name@example.com"
+          placeholder="0555 123 456 или name@example.com"
           maxLength={254}
           autoComplete="off"
         />

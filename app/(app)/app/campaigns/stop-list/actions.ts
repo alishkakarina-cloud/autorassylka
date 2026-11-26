@@ -9,9 +9,9 @@ export type StopResult = { ok: true } | { ok: false; error: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function addStopEntry(raw: string): Promise<StopResult> {
+export async function addStopEntry(raw: string, country: string): Promise<StopResult> {
   const me = await requireAccess();
-  const n = normalizeStopInput(typeof raw === "string" ? raw : "");
+  const n = normalizeStopInput(typeof raw === "string" ? raw : "", typeof country === "string" ? country : "KG");
   if (!n) return { ok: false, error: "Введите телефон в международном формате или email" };
   const supabase = await createServerClient();
   const { error } = await supabase
