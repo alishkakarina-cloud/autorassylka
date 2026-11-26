@@ -468,3 +468,8 @@ export async function loadEmailAccount(id: string): Promise<EmailAccountRow | nu
 export async function saveEmailVerifyResult(id: string, patch: Record<string, unknown>): Promise<void> {
   check(await db().from('email_accounts').update(patch).eq('id', id).eq('status', 'verifying'), 'saveEmailVerify');
 }
+
+/** Клиент service_role для модулей отправки (scraper/src/send/db.ts). */
+export function adminDb(): SupabaseClient {
+  return db();
+}

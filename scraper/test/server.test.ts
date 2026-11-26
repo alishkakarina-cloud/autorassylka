@@ -75,3 +75,25 @@ describe('debug routes switch', () => {
     expect(res.statusCode).toBe(404);
   });
 });
+
+describe('POST /jobs/send-tick', () => {
+  it('202, while a tick runs → 409, after it finishes → 202 again', async () => {
+    let release!: () => void;
+    let calls = 0;
+    const app = buildServer({
+      sendTick: () => {
+        calls++;
+        return new Promise((r) => (release = () => r({ sent: 0, failed: 0, skipped: 0, requeued: 0 })));
+      },
+    });
+    const post = () => app.inject({ method: 'POST', url: '/jobs/send-tick' });
+    expect((await post()).statusCode).toBe(202);
+    expect((await post()).statusCode).toBe(409);
+    release();
+    await new Promise((r) => setTimeout(r, 10));
+    expect((await post()).statusCode).toBe(202);
+    release();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(calls).toBe(2);
+  });
+});

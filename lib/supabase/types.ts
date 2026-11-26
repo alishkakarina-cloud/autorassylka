@@ -211,6 +211,7 @@ export type Database = {
           hour_to: number
           id: string
           lead_filters: Json
+          materialized_at: string | null
           name: string
           note: string | null
           owner_id: string
@@ -238,6 +239,7 @@ export type Database = {
           hour_to?: number
           id?: string
           lead_filters?: Json
+          materialized_at?: string | null
           name: string
           note?: string | null
           owner_id: string
@@ -265,6 +267,7 @@ export type Database = {
           hour_to?: number
           id?: string
           lead_filters?: Json
+          materialized_at?: string | null
           name?: string
           note?: string | null
           owner_id?: string
@@ -767,6 +770,50 @@ export type Database = {
       }
     }
     Functions: {
+      bump_usage: {
+        Args: {
+          p_account: string
+          p_day: string
+          p_kind: string
+          p_owner: string
+        }
+        Returns: number
+      }
+      claim_next_message: {
+        Args: {
+          p_account: string
+          p_account_limit?: number
+          p_campaigns?: string[]
+          p_channel: string
+          p_day?: string
+          p_now?: string
+          p_owner: string
+        }
+        Returns: {
+          body: string
+          campaign_id: string
+          channel: string
+          claimed_at: string | null
+          created_at: string
+          email_account_id: string | null
+          error: string | null
+          id: string
+          lead_id: string
+          owner_id: string
+          sent_at: string | null
+          status: string
+          subject: string | null
+          to_address: string
+          unsubscribe_token: string | null
+          wa_account_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "campaign_messages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       claim_next_search: {
         Args: never
         Returns: {
@@ -797,14 +844,26 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      finish_done_campaigns: { Args: { p_owners?: string[] }; Returns: number }
       has_access: { Args: never; Returns: boolean }
       has_lead_for_business: { Args: { p_business: string }; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
+      is_stopped: {
+        Args: { p_owner: string; p_value: string }
+        Returns: boolean
+      }
       lead_quota_left: { Args: { p_owner: string }; Returns: number }
+      mark_message_sent: {
+        Args: { p_day: string; p_message: string; p_next_send_at: string }
+        Returns: boolean
+      }
       messages_sent_today: {
         Args: { p_day: string; p_owner: string }
         Returns: number
       }
+      release_stuck_messages: { Args: { p_owners?: string[] }; Returns: number }
+      skip_stopped_messages: { Args: { p_owner: string }; Returns: number }
+      stop_value_norm: { Args: { v: string }; Returns: string }
       wa_slots_left: { Args: never; Returns: number }
     }
     Enums: {

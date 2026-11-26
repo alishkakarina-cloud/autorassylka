@@ -6,6 +6,7 @@ import { createInstagramClient } from './enrich/instagram';
 import { runSearch, type RunDeps } from './runner';
 import { loadSearch, failRunningSearches, loadEmailAccount } from './db';
 import { verifyEmailAccount } from './send/email';
+import { runSendTick, type SendDeps, type TickStats } from './send/sender';
 
 interface DgisBody {
   niche?: string;
@@ -29,8 +30,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Поиски, которые сейчас выполняются в этом процессе: повторный запрос того же id → 409. */
 const runningSearches = new Set<string>();
 const verifyingEmails = new Set<string>();
+/** Тик отправки идёт в этом процессе: повторный запрос → 409. */
+let tickRunning = false;
 
-export function buildServer(opts: { runDeps?: RunDeps } = {}) {
+export function buildServer(opts: { runDeps?: RunDeps; sendDeps?: Partial<SendDeps>; sendTick?: () => Promise<TickStats> } = {}) {
   const debugRoutes = process.env.DEBUG_ROUTES === '1';
   const app = Fastify({ logger: true });
   app.get('/health', async () => ({ ok: true }));
@@ -139,6 +142,16 @@ export function buildServer(opts: { runDeps?: RunDeps } = {}) {
     } finally {
       if (!started) verifyingEmails.delete(id);
     }
+  });
+  // Тик движка отправки (n8n раз в минуту). Отвечаем сразу (202), работа в фоне.
+  app.post('/jobs/send-tick', async (_req, reply) => {
+    if (tickRunning) return reply.code(409).send({ error: 'тик уже идёт' });
+    tickRunning = true;
+    (opts.sendTick ?? (() => runSendTick(opts.sendDeps)))()
+      .then((s) => (s.sent || s.failed || s.skipped || s.requeued) && console.log('[send-tick]', JSON.stringify(s)))
+      .catch((e) => console.error('runSendTick failed', e))
+      .finally(() => (tickRunning = false));
+    return reply.code(202).send({ accepted: true });
   });
   return app;
 }

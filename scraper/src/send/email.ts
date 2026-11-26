@@ -111,3 +111,83 @@ export async function verifyEmailAccount(id: string, deps: EmailDeps = defaultDe
     consecutive_errors: 0,
   });
 }
+
+// ---------- Отправка писем кампании ----------
+
+export interface OutgoingEmail {
+  to: string;
+  subject: string;
+  body: string;
+  unsubscribeToken: string;
+}
+
+export interface SendEmailAccount extends SmtpAccount {
+  from_name: string;
+  from_email: string;
+}
+
+export type EmailSendResult =
+  | { ok: true; id: string | null }
+  | { ok: false; kind: 'disconnected' | 'recipient' | 'error'; message: string };
+
+export function unsubscribeUrl(token: string, appUrl = process.env.PUBLIC_APP_URL ?? 'https://autorassylka.vercel.app'): string {
+  return `${appUrl.replace(/\/+$/, '')}/u/${token}`;
+}
+
+/** Письмо с отпиской: ссылка в конце текста + заголовки List-Unsubscribe (one-click). */
+export function buildMail(acc: SendEmailAccount, msg: OutgoingEmail, appUrl?: string): Record<string, unknown> {
+  const url = unsubscribeUrl(msg.unsubscribeToken, appUrl);
+  return {
+    from: { name: acc.from_name, address: acc.from_email },
+    to: msg.to,
+    subject: msg.subject,
+    text: `${msg.body}\n\n—\nОтписаться: ${url}`,
+    headers: {
+      'List-Unsubscribe': `<${url}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+  };
+}
+
+const ACCOUNT_CODES = ['EAUTH', 'ECONNECTION', 'ETIMEDOUT', 'ECONNREFUSED', 'ESOCKET', 'EDNS', 'ETLS', 'NOKEY', 'EPRIVATE'];
+const RECIPIENT_CODES = [550, 551, 553, 501, 552, 554];
+
+/** Ошибка SMTP → ящик (вернуть в очередь), получатель (failed) или прочее. */
+export function classifyEmailError(e: unknown): { kind: 'disconnected' | 'recipient' | 'error'; message: string } {
+  const code = String((e as { code?: unknown })?.code ?? '');
+  const rc = Number((e as { responseCode?: unknown })?.responseCode ?? 0);
+  if (ACCOUNT_CODES.includes(code) || rc === 535 || rc === 534 || rc === 530) {
+    return { kind: 'disconnected', message: code === 'EPRIVATE' ? 'Недопустимый адрес сервера' : friendlyEmailError(e) };
+  }
+  if (RECIPIENT_CODES.includes(rc) || code === 'EENVELOPE') {
+    return { kind: 'recipient', message: `Адрес не принят сервером (${rc || code})` };
+  }
+  const text = e instanceof Error ? e.message : String(e);
+  return { kind: 'error', message: `Ошибка отправки: ${(code || String(rc) || text).slice(0, 200)}` };
+}
+
+export interface SendEmailDeps {
+  createTransport: EmailDeps['createTransport'];
+  resolveHost: EmailDeps['resolveHost'];
+  appUrl?: string;
+}
+
+const defaultSendDeps = (): SendEmailDeps => ({ createTransport: createSmtpTransport, resolveHost: resolveHostDefault });
+
+export async function sendEmail(
+  acc: SendEmailAccount,
+  password: string,
+  msg: OutgoingEmail,
+  deps: SendEmailDeps = defaultSendDeps(),
+): Promise<EmailSendResult> {
+  try {
+    const addrs = await safeSmtpAddresses(acc.smtp_host, deps.resolveHost);
+    if (!addrs) throw Object.assign(new Error('private'), { code: 'EPRIVATE' });
+    const transport = deps.createTransport(acc, password, addrs[0]);
+    const info = (await transport.sendMail(buildMail(acc, msg, deps.appUrl))) as { messageId?: string } | undefined;
+    (transport as { close?: () => void }).close?.();
+    return { ok: true, id: info?.messageId ?? null };
+  } catch (e) {
+    return { ok: false, ...classifyEmailError(e) };
+  }
+}
