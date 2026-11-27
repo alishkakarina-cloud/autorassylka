@@ -12,6 +12,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <Link href="/admin" className="text-sm text-muted-foreground hover:text-foreground hover:underline">
               Клиенты
             </Link>
+            <Link href="/admin/summary" className="text-sm text-muted-foreground hover:text-foreground hover:underline">
+              Сводка
+            </Link>
           </div>
           <form action={logout}>
             <Button type="submit" variant="outline" size="sm">

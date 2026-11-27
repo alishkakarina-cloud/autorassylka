@@ -35,7 +35,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   }
 
   const day = usageDay(new Date());
-  const [counts, wa, email, searches, usage, sentTotal] = await Promise.all([
+  const [counts, wa, email, searches, usage, sentTotal, cstats] = await Promise.all([
     Promise.all(
       STATUSES.map(async (s) => {
         const { count } = await supabase
@@ -56,12 +56,15 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
       : Promise.resolve({ data: [] as { id: string; niche: string; city: string }[] }),
     supabase.from("usage_daily").select("account_kind, account_id, sent").eq("owner_id", me.id).eq("day", day),
     supabase.rpc("messages_sent_today", { p_owner: me.id, p_day: day }),
+    supabase.rpc("campaign_stats", { p_owner: me.id }),
   ]);
   // Ошибка запроса — это ошибка, а не «нет номеров»
   if (wa.error) throw new Error(`Не удалось загрузить номера: ${wa.error.message}`);
   if (email.error) throw new Error(`Не удалось загрузить почтовые ящики: ${email.error.message}`);
   if (usage.error) throw new Error(`Не удалось загрузить счётчики отправки: ${usage.error.message}`);
   if (sentTotal.error) throw new Error(`Не удалось загрузить счётчики отправки: ${sentTotal.error.message}`);
+  if (cstats.error) throw new Error(`Не удалось загрузить статистику: ${cstats.error.message}`);
+  const mine = (cstats.data ?? []).find((s) => s.campaign_id === id);
   const sent = new Map((usage.data ?? []).map((u) => [`${u.account_kind}:${u.account_id}`, u.sent]));
   const now = new Date();
   const waAccounts = (wa.data ?? []).map((w) => ({ ...w, sent_today: sent.get(`wa:${w.id}`) ?? 0 }));
@@ -75,6 +78,11 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
     <CampaignStatus
       row={row}
       counts={Object.fromEntries(counts) as Record<(typeof STATUSES)[number], number>}
+      extra={
+        mine
+          ? { delivered: mine.delivered, read: mine.read, replied: mine.replied, unsubscribed: mine.unsubscribed }
+          : null
+      }
       warnings={warnings}
       remainingToday={remaining}
       searchNames={(searches.data ?? []).map((s) => `${s.niche} · ${s.city}`)}

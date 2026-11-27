@@ -33,12 +33,14 @@ const COUNTERS = [
 export function CampaignStatus({
   row,
   counts,
+  extra,
   warnings,
   remainingToday,
   searchNames,
 }: {
   row: CampaignRow;
   counts: Record<"pending" | "sent" | "failed" | "skipped", number>;
+  extra: { delivered: number; read: number; replied: number; unsubscribed: number } | null;
   warnings: string[];
   remainingToday: number | null;
   searchNames: string[];
@@ -113,6 +115,24 @@ export function CampaignStatus({
           </div>
         ))}
       </dl>
+
+      {extra && (
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {(
+            [
+              ["Доставлено (WA)", extra.delivered],
+              ["Прочитано (WA)", extra.read],
+              ["Ответы", extra.replied],
+              ["Отписки", extra.unsubscribed],
+            ] as const
+          ).map(([label, v]) => (
+            <div key={label} className="rounded-lg border p-3">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="text-xl font-semibold">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       {row.note && <p className="text-sm text-muted-foreground">{row.note}</p>}
 
