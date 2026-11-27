@@ -104,11 +104,14 @@ export type Database = {
           channel: string
           claimed_at: string | null
           created_at: string
+          delivered_at: string | null
           email_account_id: string | null
           error: string | null
           id: string
           lead_id: string
           owner_id: string
+          provider_id: string | null
+          read_at: string | null
           sent_at: string | null
           status: string
           subject: string | null
@@ -124,11 +127,14 @@ export type Database = {
           channel: string
           claimed_at?: string | null
           created_at?: string
+          delivered_at?: string | null
           email_account_id?: string | null
           error?: string | null
           id?: string
           lead_id: string
           owner_id: string
+          provider_id?: string | null
+          read_at?: string | null
           sent_at?: string | null
           status?: string
           subject?: string | null
@@ -144,11 +150,14 @@ export type Database = {
           channel?: string
           claimed_at?: string | null
           created_at?: string
+          delivered_at?: string | null
           email_account_id?: string | null
           error?: string | null
           id?: string
           lead_id?: string
           owner_id?: string
+          provider_id?: string | null
+          read_at?: string | null
           sent_at?: string | null
           status?: string
           subject?: string | null
@@ -304,6 +313,15 @@ export type Database = {
           from_email: string
           from_name: string
           id: string
+          imap_checked_at: string | null
+          imap_enabled: boolean
+          imap_error: string | null
+          imap_host: string | null
+          imap_last_uid: number | null
+          imap_port: number | null
+          imap_secure: boolean | null
+          imap_status: string | null
+          imap_uidvalidity: number | null
           label: string | null
           last_error: string | null
           next_send_at: string | null
@@ -324,6 +342,15 @@ export type Database = {
           from_email: string
           from_name: string
           id?: string
+          imap_checked_at?: string | null
+          imap_enabled?: boolean
+          imap_error?: string | null
+          imap_host?: string | null
+          imap_last_uid?: number | null
+          imap_port?: number | null
+          imap_secure?: boolean | null
+          imap_status?: string | null
+          imap_uidvalidity?: number | null
           label?: string | null
           last_error?: string | null
           next_send_at?: string | null
@@ -344,6 +371,15 @@ export type Database = {
           from_email?: string
           from_name?: string
           id?: string
+          imap_checked_at?: string | null
+          imap_enabled?: boolean
+          imap_error?: string | null
+          imap_host?: string | null
+          imap_last_uid?: number | null
+          imap_port?: number | null
+          imap_secure?: boolean | null
+          imap_status?: string | null
+          imap_uidvalidity?: number | null
           label?: string | null
           last_error?: string | null
           next_send_at?: string | null
@@ -384,6 +420,131 @@ export type Database = {
           value?: string
         }
         Relationships: []
+      }
+      inbox_messages: {
+        Row: {
+          attachment_names: string[] | null
+          body: string
+          campaign_id: string | null
+          campaign_message_id: string | null
+          channel: string
+          counterpart: string
+          created_at: string
+          direction: string
+          email_account_id: string | null
+          error: string | null
+          has_attachments: boolean
+          id: string
+          in_reply_to: string | null
+          kind: string
+          lead_id: string | null
+          owner_id: string
+          provider_id: string | null
+          read_at: string | null
+          sent_at: string | null
+          status: string
+          subject: string | null
+          wa_account_id: string | null
+        }
+        Insert: {
+          attachment_names?: string[] | null
+          body: string
+          campaign_id?: string | null
+          campaign_message_id?: string | null
+          channel: string
+          counterpart: string
+          created_at?: string
+          direction: string
+          email_account_id?: string | null
+          error?: string | null
+          has_attachments?: boolean
+          id?: string
+          in_reply_to?: string | null
+          kind?: string
+          lead_id?: string | null
+          owner_id: string
+          provider_id?: string | null
+          read_at?: string | null
+          sent_at?: string | null
+          status?: string
+          subject?: string | null
+          wa_account_id?: string | null
+        }
+        Update: {
+          attachment_names?: string[] | null
+          body?: string
+          campaign_id?: string | null
+          campaign_message_id?: string | null
+          channel?: string
+          counterpart?: string
+          created_at?: string
+          direction?: string
+          email_account_id?: string | null
+          error?: string | null
+          has_attachments?: boolean
+          id?: string
+          in_reply_to?: string | null
+          kind?: string
+          lead_id?: string | null
+          owner_id?: string
+          provider_id?: string | null
+          read_at?: string | null
+          sent_at?: string | null
+          status?: string
+          subject?: string | null
+          wa_account_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inbox_messages_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inbox_messages_campaign_message_id_fkey"
+            columns: ["campaign_message_id"]
+            isOneToOne: false
+            referencedRelation: "campaign_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inbox_messages_email_account_id_fkey"
+            columns: ["email_account_id"]
+            isOneToOne: false
+            referencedRelation: "email_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inbox_messages_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inbox_messages_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "my_leads"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "inbox_messages_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inbox_messages_wa_account_id_fkey"
+            columns: ["wa_account_id"]
+            isOneToOne: false
+            referencedRelation: "wa_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       leads: {
         Row: {
@@ -736,6 +897,30 @@ export type Database = {
       }
     }
     Views: {
+      inbox_threads: {
+        Row: {
+          account_id: string | null
+          campaign_id: string | null
+          channel: string | null
+          counterpart: string | null
+          last_at: string | null
+          last_body: string | null
+          last_direction: string | null
+          lead_id: string | null
+          lead_name: string | null
+          owner_id: string | null
+          unread_count: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inbox_messages_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       my_leads: {
         Row: {
           address: string | null
@@ -779,6 +964,33 @@ export type Database = {
       }
     }
     Functions: {
+      account_stats: {
+        Args: { p_owner: string }
+        Returns: {
+          account_id: string
+          email: string
+          kind: string
+          label: string
+          limit_today: number
+          phone: string
+          sent_today: number
+          status: string
+        }[]
+      }
+      admin_summary: {
+        Args: never
+        Returns: {
+          active_campaigns: number
+          email: string
+          email_accounts: number
+          full_name: string
+          owner_id: string
+          replies_30d: number
+          sent_30d: number
+          sent_today: number
+          wa_numbers: number
+        }[]
+      }
       bump_usage: {
         Args: {
           p_account: string
@@ -787,6 +999,24 @@ export type Database = {
           p_owner: string
         }
         Returns: number
+      }
+      campaign_stats: {
+        Args: { p_owner: string }
+        Returns: {
+          campaign_id: string
+          delivered: number
+          failed: number
+          name: string
+          pending: number
+          read: number
+          replied: number
+          reply_rate: number
+          sent: number
+          skipped: number
+          status: string
+          total: number
+          unsubscribed: number
+        }[]
       }
       claim_next_message: {
         Args: {
@@ -806,11 +1036,14 @@ export type Database = {
           channel: string
           claimed_at: string | null
           created_at: string
+          delivered_at: string | null
           email_account_id: string | null
           error: string | null
           id: string
           lead_id: string
           owner_id: string
+          provider_id: string | null
+          read_at: string | null
           sent_at: string | null
           status: string
           subject: string | null
@@ -873,6 +1106,10 @@ export type Database = {
         Returns: number
       }
       release_stuck_messages: { Args: { p_owners?: string[] }; Returns: number }
+      skip_cancelled_messages: {
+        Args: { p_owners?: string[] }
+        Returns: number
+      }
       skip_stopped_messages: { Args: { p_owner: string }; Returns: number }
       stop_value_norm: { Args: { v: string }; Returns: string }
       wa_slots_left: { Args: never; Returns: number }
