@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EMAIL_DISABLED_MESSAGE, EMAIL_ENABLED } from "@/lib/channels";
 import { validateTemplate } from "@/lib/template";
 import { COUNTRY_CODES, filtersSchema } from "@/lib/validation/search";
 
@@ -26,7 +27,10 @@ const searchIds = z.array(z.string().uuid("Некорректный поиск")
 
 /** Кому: из каких поисков, фильтры, каналы. */
 export const recipientsSchema = z.object({
-  channel: z.enum(["whatsapp", "email", "both"], "Выберите канал"),
+  channel: z.enum(["whatsapp", "email", "both"], "Выберите канал").refine(
+    (c) => EMAIL_ENABLED || c === "whatsapp",
+    EMAIL_DISABLED_MESSAGE,
+  ),
   both_mode: z.enum(["both", "wa_first"]).default("both"),
   search_ids: searchIds,
   lead_filters: leadFiltersSchema,
@@ -35,7 +39,8 @@ export type RecipientsInput = z.infer<typeof recipientsSchema>;
 
 const uniqueSorted = (a: number[]) => [...new Set(a)].sort((x, y) => x - y);
 
-export const campaignSchema = z
+export function makeCampaignSchema(emailEnabled: boolean) {
+  return z
   .object({
     name: z.string().trim().min(1, "Дайте кампании название").max(100, "Название — не длиннее 100 символов"),
     channel: z.enum(["whatsapp", "email", "both"], "Выберите канал"),
@@ -62,6 +67,7 @@ export const campaignSchema = z
     const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
     const usesWa = v.channel === "whatsapp" || v.channel === "both";
     const usesEmail = v.channel === "email" || v.channel === "both";
+    if (usesEmail && !emailEnabled) issue("channel", EMAIL_DISABLED_MESSAGE);
 
     const checkTpl = (path: string, text: string | null | undefined, empty: string) => {
       if (!text || text.trim() === "") return issue(path, empty);
@@ -80,5 +86,8 @@ export const campaignSchema = z
       issue("email_delay_max", "Максимальная пауза должна быть не меньше минимальной");
     }
   });
+}
+
+export const campaignSchema = makeCampaignSchema(EMAIL_ENABLED);
 
 export type CampaignInput = z.infer<typeof campaignSchema>;

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Mail, MessageCircle } from "lucide-react";
+import { EMAIL_ENABLED } from "@/lib/channels";
 import { Input } from "@/components/ui/input";
 import {
   FILTER_LABELS,
@@ -83,7 +84,7 @@ export function InboxView({
             maxLength={100}
           />
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Фильтр переписок">
-            {(Object.keys(FILTER_LABELS) as InboxFilter[]).map((f) => (
+            {(Object.keys(FILTER_LABELS) as InboxFilter[]).filter((f) => EMAIL_ENABLED || f !== "email").map((f) => (
               <button
                 key={f}
                 type="button"

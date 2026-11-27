@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { EMAIL_ENABLED } from "@/lib/channels";
 import { describeDays, timezoneFor, type CampaignRow } from "@/lib/campaign";
 import { triToBool, type Tri, boolToTri } from "@/lib/search";
 import { DELAY_DEFAULTS, SUBJECT_MAX, TEMPLATE_MAX } from "@/lib/validation/campaign";
@@ -79,7 +80,7 @@ export function CampaignForm({ searches, initial }: { searches: SearchOption[]; 
     hasInstagram: boolToTri(f0.hasInstagram as boolean | undefined),
   });
   const [notContacted, setNotContacted] = useState(f0.notContacted === true);
-  const [channel, setChannel] = useState(initial?.channel ?? "whatsapp");
+  const [channel, setChannel] = useState(EMAIL_ENABLED ? (initial?.channel ?? "whatsapp") : "whatsapp");
   const [bothMode, setBothMode] = useState(initial?.both_mode ?? "both");
   const [waTemplate, setWaTemplate] = useState(initial?.wa_template ?? "");
   const [subject, setSubject] = useState(initial?.email_subject ?? "");
@@ -100,7 +101,7 @@ export function CampaignForm({ searches, initial }: { searches: SearchOption[]; 
   const [previews, setPreviews] = useState<Record<string, { variants: string[]; note: string } | { error: string }>>({});
 
   const usesWa = channel === "whatsapp" || channel === "both";
-  const usesEmail = channel === "email" || channel === "both";
+  const usesEmail = EMAIL_ENABLED && (channel === "email" || channel === "both");
 
   function filters(): Filters {
     const out: Filters = {};
@@ -339,6 +340,7 @@ export function CampaignForm({ searches, initial }: { searches: SearchOption[]; 
         </div>
       </Section>
 
+      {EMAIL_ENABLED && (
       <Section n={2} title="Канал">
         <div className="flex flex-wrap gap-4">
           {(
@@ -379,8 +381,9 @@ export function CampaignForm({ searches, initial }: { searches: SearchOption[]; 
           </div>
         )}
       </Section>
+      )}
 
-      <Section n={3} title="Текст">
+      <Section n={EMAIL_ENABLED ? 3 : 2} title="Текст">
         <Hint />
         {usesWa && (
           <div className="space-y-2">
@@ -426,7 +429,7 @@ export function CampaignForm({ searches, initial }: { searches: SearchOption[]; 
         )}
       </Section>
 
-      <Section n={4} title="Когда">
+      <Section n={EMAIL_ENABLED ? 4 : 3} title="Когда">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="country">Страна получателей</Label>
@@ -484,7 +487,7 @@ export function CampaignForm({ searches, initial }: { searches: SearchOption[]; 
         </fieldset>
       </Section>
 
-      <Section n={5} title="Паузы между сообщениями">
+      <Section n={EMAIL_ENABLED ? 5 : 4} title="Паузы между сообщениями">
         <p className="text-xs text-muted-foreground">
           Это защита номера от блокировки. Значения по умолчанию — минимум, их можно только увеличить.
         </p>

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireAccess } from "@/lib/access";
 import { campaignStatusLabel } from "@/lib/campaign";
+import { EMAIL_ENABLED } from "@/lib/channels";
 import { createServerClient } from "@/lib/supabase/server";
 import { PERIOD_LABELS, accountStatusLabel, inPeriod, parsePeriod, percent, sumStats, type Period } from "@/lib/stats";
 
@@ -22,6 +23,7 @@ async function Stats({ searchParams }: { searchParams: SP }) {
   if (created.error) throw new Error(`Не удалось загрузить кампании: ${created.error.message}`);
   if (accounts.error) throw new Error(`Не удалось загрузить номера и ящики: ${accounts.error.message}`);
 
+  const shownAccounts = (accounts.data ?? []).filter((a) => EMAIL_ENABLED || a.kind === "wa");
   const now = new Date();
   const createdAt = new Map((created.data ?? []).map((c) => [c.id, c.created_at]));
   const rows = (stats.data ?? []).filter((r) => {
@@ -110,7 +112,7 @@ async function Stats({ searchParams }: { searchParams: SP }) {
       </section>
 
       <section>
-        <h2 className="mb-3 text-lg font-medium">Номера и ящики</h2>
+        <h2 className="mb-3 text-lg font-medium">{EMAIL_ENABLED ? "Номера и ящики" : "Номера WhatsApp"}</h2>
         <Table>
           <TableHeader>
             <TableRow>
@@ -121,14 +123,14 @@ async function Stats({ searchParams }: { searchParams: SP }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {(accounts.data ?? []).length === 0 && (
+            {shownAccounts.length === 0 && (
               <TableRow>
                 <TableCell colSpan={4} className="text-center text-muted-foreground">
-                  Номеров и ящиков пока нет
+                  {EMAIL_ENABLED ? "Номеров и ящиков пока нет" : "Номеров пока нет"}
                 </TableCell>
               </TableRow>
             )}
-            {(accounts.data ?? []).map((a) => (
+            {shownAccounts.map((a) => (
               <TableRow key={`${a.kind}:${a.account_id}`}>
                 <TableCell>{a.kind === "wa" ? "WhatsApp" : "Email"}</TableCell>
                 <TableCell>{a.label || a.phone || a.email}</TableCell>

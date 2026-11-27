@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { requireAccess } from "@/lib/access";
 import { createServerClient } from "@/lib/supabase/server";
 import { EMAIL_ACCOUNT_COLUMNS, type EmailAccount } from "@/lib/email-accounts";
+import { EMAIL_ENABLED } from "@/lib/channels";
 import { EmailAccounts } from "./email-accounts";
 import { WaConnect } from "./wa-connect";
 
@@ -43,10 +44,14 @@ export default function ChannelsPage() {
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <WhatsAppSection />
       </Suspense>
-      <h2 className="mt-10 mb-4 text-lg font-medium">Почта</h2>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
-        <EmailSection />
-      </Suspense>
+      {EMAIL_ENABLED && (
+        <>
+          <h2 className="mt-10 mb-4 text-lg font-medium">Почта</h2>
+          <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
+            <EmailSection />
+          </Suspense>
+        </>
+      )}
     </main>
   );
 }
