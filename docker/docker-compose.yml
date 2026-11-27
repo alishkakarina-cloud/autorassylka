@@ -48,6 +48,7 @@ services:
       - WEBHOOK_EVENTS_QRCODE_UPDATED=true
       - WEBHOOK_EVENTS_CONNECTION_UPDATE=true
       - WEBHOOK_EVENTS_MESSAGES_UPSERT=true
+      - WEBHOOK_EVENTS_MESSAGES_UPDATE=true
       - TZ=Asia/Bishkek
     volumes:
       - evolution_instances:/evolution/instances

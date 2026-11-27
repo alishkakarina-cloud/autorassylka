@@ -340,6 +340,20 @@ describe.skipIf(!hasEnv)('runSendTick (live)', () => {
     const { data: acc } = await f.admin.from('email_accounts').select('status, last_error').eq('id', accId).single();
     expect(acc).toMatchObject({ status: 'error', last_error: 'Неверный логин или пароль' });
   });
+  it('provider_id сохраняется: WhatsApp (key.id) и email (Message-ID)', async () => {
+    const owner = await f.client();
+    await f.leads(owner, [{ mobile: true, email: true }]);
+    await f.wa(owner);
+    await f.emailAccount(owner);
+    const id = await f.campaign(owner, { channel: 'both', both_mode: 'both' });
+    const c = clock(MONDAY);
+    const sendEmail = async () => ({ ok: true as const, id: '<abc@example.com>' });
+    await runSendTick(tickDeps(owner, c, fakeWa(() => ({ ok: true, id: 'WA-KEY-1' })), { sendEmail }));
+    const rows = f.ok(await f.admin.from('campaign_messages').select('channel, status, provider_id').eq('campaign_id', id)) as { channel: string; status: string; provider_id: string | null }[];
+    const pid = (ch: string) => rows.find((r) => r.channel === ch);
+    expect(pid('whatsapp')).toMatchObject({ status: 'sent', provider_id: 'WA-KEY-1' });
+    expect(pid('email')).toMatchObject({ status: 'sent', provider_id: '<abc@example.com>' });
+  });
 });
 
 describe.skipIf(!hasEnv)('runSendTick: исправления по ревью (live)', () => {

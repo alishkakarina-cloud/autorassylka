@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
 
-// ВАЖНО: функция ниже скопирована в Code-узел n8n (n8n/workflows/evolution-webhook.json).
-// Тест tests/stoplist.test.ts достаёт её оттуда и гоняет по тем же примерам (test-vectors/stop-words.json).
+// ВАЖНО: функция ниже скопирована в воркер (scraper/src/inbox/stop-words.ts), стоп-слова из WhatsApp разбирает он.
+// Тест scraper/test/inbound-wa.test.ts проверяет, что копия побайтово совпадает, и гоняет примеры (test-vectors/stop-words.json).
 // <isStopMessage>
 const STOP_PHRASES = ["стоп", "stop", "отписаться", "отпишите", "не пишите", "unsubscribe", "хватит", "удалите мой номер"];
 function isStopMessage(text: unknown): boolean {

@@ -166,6 +166,10 @@ async function handleResult(
 ): Promise<void> {
   const table = TABLE[kind];
   if (r.ok) {
+    // id сообщения у провайдера (key.id Evolution / Message-ID письма): по нему приходят статусы доставки и ответы.
+    if (r.id) {
+      await updateMessage(m.id, 'sending', { provider_id: r.id }).catch((e) => console.error('[send-tick] provider_id', m.id, e instanceof Error ? e.message : e));
+    }
     if (await markSent(ctx, kind, m)) ctx.stats.sent++;
     else ctx.stats.failed++;
     return;

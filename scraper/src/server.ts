@@ -6,6 +6,7 @@ import { createInstagramClient } from './enrich/instagram';
 import { runSearch, type RunDeps } from './runner';
 import { loadSearch, failRunningSearches, loadEmailAccount } from './db';
 import { verifyEmailAccount } from './send/email';
+import { handleInboundWa } from './inbox/inbound-wa';
 import { runImapTick, type ImapTickStats } from './inbox/imap';
 import { runSendTick, type SendDeps, type TickStats } from './send/sender';
 
@@ -154,6 +155,16 @@ export function buildServer(opts: { runDeps?: RunDeps; sendDeps?: Partial<SendDe
       .then((s) => (s.sent || s.failed || s.skipped || s.requeued) && console.log('[send-tick]', JSON.stringify(s)))
       .catch((e) => console.error('runSendTick failed', e))
       .finally(() => (tickRunning = false));
+    return reply.code(202).send({ accepted: true });
+  });
+  // Входящие WhatsApp и статусы доставки: n8n пересылает сюда messages.upsert / messages.update. Чужой формат → 202 и игнор.
+  app.post('/jobs/inbound-wa', { bodyLimit: 256 * 1024 }, async (req, reply) => {
+    try {
+      await handleInboundWa(req.body);
+    } catch (e) {
+      console.error('handleInboundWa failed', e instanceof Error ? e.message : e);
+      return reply.code(500).send({ error: 'ошибка обработки' });
+    }
     return reply.code(202).send({ accepted: true });
   });
   // Чтение входящих по IMAP (n8n раз в 5 минут). Отвечаем сразу (202), работа в фоне.

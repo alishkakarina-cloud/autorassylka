@@ -27,72 +27,50 @@ describe("isStopMessage", () => {
   });
 });
 
-describe("копия функции в n8n", () => {
-  it("не разошлась с lib/stoplist.ts", () => {
-    const lib = extractFn(readFileSync("lib/stoplist.ts", "utf8")).replace("(text: unknown): boolean", "(text)");
-    expect(extractFn(n8nCode).trim()).toBe(lib.trim());
+describe("n8n и воркер", () => {
+  it("копия isStopMessage в воркере не разошлась с lib/stoplist.ts", () => {
+    const lib = extractFn(readFileSync("lib/stoplist.ts", "utf8"));
+    expect(extractFn(readFileSync("scraper/src/inbox/stop-words.ts", "utf8"))).toBe(lib);
   });
-  it("в Code-узле не потерян обратный слэш в regexp цифр", () => {
-    expect(n8nCode).toContain("replace(/" + String.fromCharCode(92) + "D/g");
+  it("Code-узел n8n больше не разбирает стоп-слова, а пересылает messages.upsert/update воркеру", () => {
+    expect(n8nCode).not.toContain("isStopMessage");
+    expect(n8nCode).not.toContain("STOP_PHRASES");
+    expect(n8nCode).not.toContain("global_stop_list");
+    expect(n8nCode).toContain("event === 'messages.upsert' || event === 'messages.update'");
+    expect(n8nCode).toContain("http://scraper:8090/jobs/inbound-wa");
+    expect(n8nCode).toContain("timeout: 10000");
   });
-  it("даёт те же ответы на общих примерах", () => {
-    const fn = new Function(`${extractFn(n8nCode)}\nreturn isStopMessage;`)() as (t: unknown) => boolean;
-    for (const t of vectors.stop) expect(fn(t), t).toBe(true);
-    for (const t of vectors.go) expect(fn(t), t).toBe(false);
-  });
-});
-
-describe("Code-узел n8n: messages.upsert", () => {
-  type Call = { method: string; url: string; body?: Record<string, unknown> };
-  const NAME = `c_${"a".repeat(32)}`;
-
-  async function run(data: unknown, event = "messages.upsert") {
-    const calls: Call[] = [];
-    const ctx = {
-      helpers: {
-        httpRequest: async (o: Call & { method: string }) => {
-          calls.push({ method: o.method, url: o.url, body: o.body });
-          return o.method === "GET" ? [{ owner_id: "owner-1" }] : [];
+  it("пересылка: тело вебхука уходит воркеру как есть, остальные события воркеру не шлются", async () => {
+    type Call = { method: string; url: string; body?: unknown; timeout?: number };
+    const NAME = `c_${"a".repeat(32)}`;
+    async function run(event: string, data: unknown) {
+      const calls: Call[] = [];
+      const ctx = {
+        helpers: {
+          httpRequest: async (o: Call) => {
+            calls.push(o);
+            return o.method === "POST" ? { accepted: true } : [];
+          },
         },
-      },
-    };
-    const AsyncFn = Object.getPrototypeOf(async function () {}).constructor;
-    const fn = new AsyncFn("$env", "$input", n8nCode);
-    const out = await fn.call(
-      ctx,
-      { SUPABASE_URL: "http://sb.test", SUPABASE_SERVICE_ROLE_KEY: "k" },
-      { first: () => ({ json: { body: { event, instance: NAME, data } } }) },
-    );
-    return { calls, out: out[0].json };
-  }
-  const msg = (text: string, o: Record<string, unknown> = {}, jid = "996555123456@s.whatsapp.net") => ({
-    key: { remoteJid: jid, fromMe: false, id: "X" },
-    message: { conversation: text },
-    ...o,
-  });
-
-  it("«СТОП!» от клиента: общий и личный стоп-лист, pending → skipped", async () => {
-    const { calls, out } = await run(msg("СТОП!"));
-    expect(out.stopped).toBe(1);
-    const posts = calls.filter((c) => c.method !== "GET");
-    expect(posts[0].url).toContain("/global_stop_list");
-    expect(posts[0].body).toEqual({ value: "+996555123456", kind: "phone" });
-    expect(posts[1].url).toContain("/stop_list");
-    expect(posts[1].body).toMatchObject({ owner_id: "owner-1", value: "+996555123456", reason: "Ответил «стоп» в WhatsApp" });
-    expect(posts[2].method).toBe("PATCH");
-    expect(posts[2].url).toContain("status=eq.pending");
-    expect(posts[2].url).toContain("to_address=eq.%2B996555123456");
-    expect(posts[2].body).toEqual({ status: "skipped", error: "Получатель отписался" });
-  });
-  it("extendedTextMessage.text и устройство в jid", async () => {
-    const m = { key: { remoteJid: "996555123456:12@s.whatsapp.net", fromMe: false }, message: { extendedTextMessage: { text: "Не пишите больше" } } };
-    expect((await run(m)).out.stopped).toBe(1);
-  });
-  it("игнорирует: свои сообщения, группы, обычный текст, другие события", async () => {
-    expect((await run(msg("стоп", { key: { remoteJid: "996555123456@s.whatsapp.net", fromMe: true } }))).calls).toHaveLength(0);
-    expect((await run(msg("стоп", {}, "120363000000@g.us"))).calls).toHaveLength(0);
-    expect((await run(msg("стоимость?"))).calls).toHaveLength(0);
-    expect((await run(msg("стоп"), "send.message")).calls).toHaveLength(0);
+      };
+      const AsyncFn = Object.getPrototypeOf(async function () {}).constructor;
+      const fn = new AsyncFn("$env", "$input", n8nCode);
+      const body = { event, instance: NAME, data };
+      const out = await fn.call(
+        ctx,
+        { SUPABASE_URL: "http://sb.test", SUPABASE_SERVICE_ROLE_KEY: "k" },
+        { first: () => ({ json: { body } }) },
+      );
+      return { calls, out: out[0].json, body };
+    }
+    for (const ev of ["messages.upsert", "messages.update", "MESSAGES_UPDATE"]) {
+      const { calls, out, body } = await run(ev, { key: { id: "X" } });
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toMatchObject({ method: "POST", url: "http://scraper:8090/jobs/inbound-wa", timeout: 10000 });
+      expect(calls[0].body).toEqual(body);
+      expect(out).toMatchObject({ forwarded: true, accepted: true });
+    }
+    expect((await run("send.message", {})).calls).toHaveLength(0);
   });
 });
 
