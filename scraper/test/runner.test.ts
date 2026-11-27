@@ -5,6 +5,7 @@ import { loadLiveEnv, adminClient } from './live-env';
 import type { RawPlace } from '../src/types';
 import type { DgisSearchOpts } from '../src/sources/dgis';
 import { place } from './helpers';
+import { AUTH } from './worker-auth';
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 const hasEnv = loadLiveEnv();
@@ -446,7 +447,7 @@ describe.skipIf(!hasEnv)('runSearch (live DB, fake sources)', () => {
 
 describe.skipIf(!hasEnv)('POST /jobs/search', () => {
   const app = buildServer();
-  const post = (payload: object) => app.inject({ method: 'POST', url: '/jobs/search', payload });
+  const post = (payload: object) => app.inject({ method: 'POST', url: '/jobs/search', payload, headers: AUTH });
 
   it('400 on bad uuid, 404 on unknown, 409 when not running', async () => {
     expect((await post({})).statusCode).toBe(400);
@@ -470,11 +471,11 @@ describe.skipIf(!hasEnv)('POST /jobs/search', () => {
     const app2 = buildServer({ runDeps: { sources: { google: slow }, enrichWebsite: noWebsite } });
     const owner = await client();
     const id = await search(owner, { niche: niche('дубль'), sources: ['google'] });
-    const first = await app2.inject({ method: 'POST', url: '/jobs/search', payload: { searchId: id } });
+    const first = await app2.inject({ method: 'POST', url: '/jobs/search', payload: { searchId: id }, headers: AUTH });
     expect(first.statusCode).toBe(202);
     expect(first.json()).toEqual({ accepted: true });
     await startedP;
-    const second = await app2.inject({ method: 'POST', url: '/jobs/search', payload: { searchId: id.toUpperCase() } });
+    const second = await app2.inject({ method: 'POST', url: '/jobs/search', payload: { searchId: id.toUpperCase() }, headers: AUTH });
     expect(second.statusCode).toBe(409);
     release();
     await expect.poll(async () => (await row(id)).status, { timeout: 15000 }).toBe('done');

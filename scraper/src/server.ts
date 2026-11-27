@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { searchDgis } from './sources/dgis';
 import { searchGoogle } from './sources/google';
 import { enrichFromWebsite } from './enrich/website';
@@ -27,6 +28,14 @@ interface GoogleBody {
 const isText = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 const isLimit = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 200;
 
+/** Общий секрет n8n -> воркер (заголовок x-worker-secret). Нет секрета в окружении или заголовок не тот -> 401. */
+export function workerAuthOk(header: unknown): boolean {
+  const secret = process.env.INBOUND_SECRET;
+  if (!secret || typeof header !== 'string') return false;
+  const h = (v: string) => createHash('sha256').update(v).digest();
+  return timingSafeEqual(h(header), h(secret));
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Поиски, которые сейчас выполняются в этом процессе: повторный запрос того же id → 409. */
@@ -41,6 +50,12 @@ export function buildServer(opts: { runDeps?: RunDeps; sendDeps?: Partial<SendDe
   const debugRoutes = process.env.DEBUG_ROUTES === '1';
   const app = Fastify({ logger: true });
   app.get('/health', async () => ({ ok: true }));
+  // Все /jobs/* вызывает только n8n и только с общим секретом.
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.url.startsWith('/jobs/') && !workerAuthOk(req.headers['x-worker-secret'])) {
+      return reply.code(401).send({ error: 'unauthorized' });
+    }
+  });
 
   // Отладочные маршруты — только при DEBUG_ROUTES=1.
   if (debugRoutes) {

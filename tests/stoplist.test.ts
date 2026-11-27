@@ -41,7 +41,7 @@ describe("n8n и воркер", () => {
     expect(n8nCode).toContain("timeout: 10000");
   });
   it("пересылка: тело вебхука уходит воркеру как есть, остальные события воркеру не шлются", async () => {
-    type Call = { method: string; url: string; body?: unknown; timeout?: number };
+    type Call = { method: string; url: string; body?: unknown; timeout?: number; headers?: Record<string, string> };
     const NAME = `c_${"a".repeat(32)}`;
     async function run(event: string, data: unknown) {
       const calls: Call[] = [];
@@ -55,19 +55,20 @@ describe("n8n и воркер", () => {
       };
       const AsyncFn = Object.getPrototypeOf(async function () {}).constructor;
       const fn = new AsyncFn("$env", "$input", n8nCode);
-      const body = { event, instance: NAME, data };
+      const body = { event, instance: NAME, data, apikey: "evo-key", server_url: "http://evolution:8080" };
       const out = await fn.call(
         ctx,
-        { SUPABASE_URL: "http://sb.test", SUPABASE_SERVICE_ROLE_KEY: "k" },
+        { SUPABASE_URL: "http://sb.test", SUPABASE_SERVICE_ROLE_KEY: "k", INBOUND_SECRET: "sec" },
         { first: () => ({ json: { body } }) },
       );
-      return { calls, out: out[0].json, body };
+      return { calls, out: out[0].json, body: { event: body.event, instance: body.instance, data: body.data } };
     }
     for (const ev of ["messages.upsert", "messages.update", "MESSAGES_UPDATE"]) {
       const { calls, out, body } = await run(ev, { key: { id: "X" } });
       expect(calls).toHaveLength(1);
       expect(calls[0]).toMatchObject({ method: "POST", url: "http://scraper:8090/jobs/inbound-wa", timeout: 10000 });
-      expect(calls[0].body).toEqual(body);
+      expect(calls[0].body).toEqual(body); // только event / instance / data, без apikey и server_url
+      expect(calls[0].headers).toEqual({ "x-worker-secret": "sec" });
       expect(out).toMatchObject({ forwarded: true, accepted: true });
     }
     expect((await run("send.message", {})).calls).toHaveLength(0);

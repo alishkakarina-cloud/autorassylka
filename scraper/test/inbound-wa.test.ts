@@ -2,6 +2,7 @@
 import { describe, it, expect, afterAll, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { loadLiveEnv } from './live-env';
+import { AUTH } from './worker-auth';
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 loadLiveEnv();
@@ -102,15 +103,45 @@ describe('messages.upsert', () => {
     expect(rows[0]).toMatchObject({ counterpart: s.phone, body: 'через lid', lead_id: s.lead.id });
   });
 
-  it('документ: имя файла → has_attachments; медиа без текста и подписи — пропуск', async () => {
+  it('медиа: подписи и заглушки; реакции и служебные пропускаются; имя файла ≤ 200 символов', async () => {
     const s = await setup();
-    await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: false, id: 'D1' }, { documentMessage: { fileName: 'price.pdf' } }));
-    await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: false, id: 'D2' }, { imageMessage: { caption: 'вот фото' } }));
-    await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: false, id: 'D3' }, { imageMessage: {} }));
+    const ev = (id: string, message: Record<string, unknown>) => handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: false, id }, message));
+    await ev('D1', { documentMessage: { fileName: 'price.pdf' } });
+    await ev('D2', { imageMessage: { caption: 'вот фото' } });
+    await ev('D3', { imageMessage: {} });
+    await ev('D4', { audioMessage: { ptt: true } });
+    await ev('D5', { videoMessage: {} });
+    await ev('D6', { stickerMessage: {} });
+    await ev('D7', { documentMessage: {} });
+    await ev('D8', { documentMessage: { fileName: 'x'.repeat(300) } });
+    await ev('D9', { reactionMessage: { text: '👍' } });
+    await ev('D10', { protocolMessage: { type: 0 } });
     const rows = await inbox(s.owner);
-    expect(rows).toHaveLength(2);
-    expect(rows.find((r) => r.provider_id === 'D1')).toMatchObject({ has_attachments: true, attachment_names: ['price.pdf'] });
-    expect(rows.find((r) => r.provider_id === 'D2')).toMatchObject({ body: 'вот фото', has_attachments: true });
+    expect(rows).toHaveLength(8);
+    const by = (id: string) => rows.find((r) => r.provider_id === id)!;
+    expect(by('D1')).toMatchObject({ body: '[документ: price.pdf]', has_attachments: true, attachment_names: ['price.pdf'] });
+    expect(by('D2')).toMatchObject({ body: 'вот фото', has_attachments: true });
+    expect(by('D3')).toMatchObject({ body: '[фото]', has_attachments: true });
+    expect(by('D4')).toMatchObject({ body: '[голосовое сообщение]', has_attachments: true });
+    expect(by('D5')).toMatchObject({ body: '[видео]', has_attachments: true });
+    expect(by('D6')).toMatchObject({ body: '[стикер]', has_attachments: true });
+    expect(by('D7')).toMatchObject({ body: '[документ]', has_attachments: true, attachment_names: null });
+    expect(by('D8').attachment_names[0]).toHaveLength(200);
+  });
+
+  it('привязка только к отправленным: pending-сообщение на номер не считается', async () => {
+    const s = await setup();
+    const [other] = await f.leads(s.owner, [{ mobile: true }]);
+    f.ok(
+      await f.admin
+        .from('campaign_messages')
+        .insert({ campaign_id: s.camp, owner_id: s.owner, lead_id: other.id, channel: 'whatsapp', to_address: other.phone, body: 'x', status: 'pending' })
+        .select('id')
+        .single(),
+    );
+    await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(other.phone!), fromMe: false, id: 'P1' }, { conversation: 'алло' }));
+    const row = (await inbox(s.owner)).find((r) => r.provider_id === 'P1')!;
+    expect(row).toMatchObject({ lead_id: null, campaign_id: null, campaign_message_id: null });
   });
 
   it('«СТОП» → сохранено, стоп-листы, pending → skipped', async () => {
@@ -135,6 +166,33 @@ describe('messages.upsert', () => {
     expect(m).toEqual({ status: 'skipped', error: 'Получатель отписался' });
     await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: false, id: 'S1' }, { conversation: 'СТОП!' }));
     expect(f.ok(await f.admin.from('stop_list').select('id').eq('owner_id', s.owner).eq('value', s.phone))).toHaveLength(1);
+  });
+
+  it('«СТОП» от номера, которому клиент не писал → сообщение сохранено, стоп-листы пусты', async () => {
+    const s = await setup();
+    const [stranger] = await f.leads(s.owner, [{ mobile: true }]); // лид есть, сообщений ему не отправляли
+    await f.addGlobalStop(stranger.phone!); // для уборки
+    await f.admin.from('global_stop_list').delete().eq('value', stranger.phone!);
+    const r = await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(stranger.phone!), fromMe: false, id: 'S9' }, { conversation: 'стоп' }));
+    expect(r).toEqual({ stored: 1, status: 0, stopped: 0 });
+    expect(f.ok(await f.admin.from('global_stop_list').select('value').eq('value', stranger.phone!))).toHaveLength(0);
+    expect(f.ok(await f.admin.from('stop_list').select('id').eq('owner_id', s.owner))).toHaveLength(0);
+  });
+
+  it('эхо: тот же текст тому же номеру за 5 минут (кампания или исходящее в инбоксе) — не дублируется', async () => {
+    const s = await setup();
+    // совпадает с текстом кампании «Привет», другой id
+    expect((await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: true, id: 'E1' }, { conversation: 'Привет' }))).stored).toBe(0);
+    // исходящее из приложения (Task 4) уже лежит в инбоксе
+    f.ok(
+      await f.admin.from('inbox_messages').insert({ owner_id: s.owner, channel: 'whatsapp', direction: 'out', counterpart: s.phone, body: 'Ответ из приложения', status: 'sent', sent_at: new Date().toISOString() }).select('id').single(),
+    );
+    expect((await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: true, id: 'E2' }, { conversation: 'Ответ из приложения' }))).stored).toBe(0);
+    // другой текст — сохраняется
+    expect((await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: true, id: 'E3' }, { conversation: 'Другое' }))).stored).toBe(1);
+    // тот же текст, но кампания старше 5 минут — сохраняется
+    f.ok(await f.admin.from('campaign_messages').update({ sent_at: new Date(Date.now() - 10 * 60_000).toISOString() }).eq('id', s.cm.id));
+    expect((await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: true, id: 'E4' }, { conversation: 'Привет' }))).stored).toBe(1);
   });
 
   it('fromMe: сохраняется как исходящее sent; эхо нашей кампании и дубль — нет', async () => {
@@ -209,7 +267,7 @@ describe('messages.update', () => {
 describe('POST /jobs/inbound-wa', () => {
   const app = buildServer();
   const post = (payload: string, ct = 'application/json') =>
-    app.inject({ method: 'POST', url: '/jobs/inbound-wa', payload, headers: { 'content-type': ct } });
+    app.inject({ method: 'POST', url: '/jobs/inbound-wa', payload, headers: { 'content-type': ct, ...AUTH } });
   it('мусор и чужой формат → 202; большое тело → 413; не JSON → 202 или 415', async () => {
     expect((await post('"строка"')).statusCode).toBe(202);
     expect((await post('{"foo":1}')).statusCode).toBe(202);
@@ -217,6 +275,12 @@ describe('POST /jobs/inbound-wa', () => {
     expect((await post(JSON.stringify({ event: 'messages.upsert', instance: 'x', data: 'y'.repeat(300_000) }))).statusCode).toBe(413);
     expect((await post('hello', 'text/plain')).statusCode).toBe(202);
     expect((await post('<a/>', 'application/xml')).statusCode).toBe(415);
+  });
+  it('без секрета или с чужим → 401', async () => {
+    const body = JSON.stringify({ event: 'messages.upsert' });
+    const h = { 'content-type': 'application/json' };
+    expect((await app.inject({ method: 'POST', url: '/jobs/inbound-wa', payload: body, headers: h })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url: '/jobs/inbound-wa', payload: body, headers: { ...h, 'x-worker-secret': 'nope' } })).statusCode).toBe(401);
   });
   it('настоящее событие через маршрут сохраняется', async () => {
     const s = await setup();

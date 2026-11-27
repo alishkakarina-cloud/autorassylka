@@ -23,22 +23,44 @@ function counterpartPhone(m: Obj): string | null {
   return /^[0-9]{8,15}$/.test(digits) ? '+' + digits : null;
 }
 
-function parseContent(m: Obj): { text: string; attachments: string[]; hasAttachments: boolean } | null {
+interface Content {
+  /** Настоящий текст (для стоп-слов); пусто у медиа без подписи. */
+  text: string;
+  /** Что сохраняем в body: текст, подпись или заглушка вроде «[фото]». */
+  body: string;
+  attachments: string[];
+  hasAttachments: boolean;
+}
+
+function parseContent(m: Obj): Content | null {
   const c: Obj = isObj(m.message) ? m.message : {};
+  if (c.reactionMessage || c.protocolMessage) return null;
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
-  const text =
+  const doc: Obj = c.documentMessage ?? c.documentWithCaptionMessage?.message?.documentMessage ?? {};
+  const text = (
     str(c.conversation) ||
     str(c.extendedTextMessage?.text) ||
     str(c.imageMessage?.caption) ||
     str(c.videoMessage?.caption) ||
-    str(c.documentMessage?.caption) ||
-    str(c.documentWithCaptionMessage?.message?.documentMessage?.caption);
-  const doc: Obj = c.documentMessage ?? c.documentWithCaptionMessage?.message?.documentMessage ?? {};
-  const fileName = str(doc.fileName);
-  const hasAttachments = !!(c.imageMessage || c.videoMessage || c.documentMessage || c.documentWithCaptionMessage || c.audioMessage);
-  const body = text || fileName;
-  if (!body.trim()) return null;
-  return { text: body, attachments: fileName ? [fileName] : [], hasAttachments };
+    str(doc.caption)
+  ).trim();
+  const fileName = str(doc.fileName).slice(0, 200);
+  const hasDoc = !!(c.documentMessage || c.documentWithCaptionMessage);
+  const media = c.audioMessage
+    ? '[голосовое сообщение]'
+    : c.imageMessage
+      ? '[фото]'
+      : c.videoMessage
+        ? '[видео]'
+        : hasDoc
+          ? fileName
+            ? `[документ: ${fileName}]`
+            : '[документ]'
+          : c.stickerMessage
+            ? '[стикер]'
+            : null;
+  if (!text && !media) return null;
+  return { text, body: text || media!, attachments: fileName ? [fileName] : [], hasAttachments: !!media };
 }
 
 const timestamp = (m: Obj): string => {
@@ -64,6 +86,7 @@ async function linkFor(owner: string, phone: string) {
       .select('id, lead_id, campaign_id')
       .eq('owner_id', owner)
       .eq('channel', 'whatsapp')
+      .eq('status', 'sent')
       .eq('to_address', phone)
       .order('sent_at', { ascending: false, nullsFirst: false })
       .limit(1),
@@ -81,6 +104,30 @@ async function insertInbox(row: Obj): Promise<boolean> {
     throw new Error(`db inbox insert: ${r.error.message}`);
   }
   return true;
+}
+
+const ECHO_WINDOW_MS = 5 * 60_000;
+
+/** Эхо нашей же отправки (кампания или ответ из приложения): тот же текст тому же номеру за последние 5 минут. */
+async function isOurEcho(owner: string, phone: string, body: string, providerId: string | null): Promise<boolean> {
+  if (providerId) {
+    const r = check(
+      await sdb().from('campaign_messages').select('id').eq('owner_id', owner).eq('provider_id', providerId).limit(1),
+      'own provider id',
+    ) as unknown[];
+    if (r.length) return true;
+  }
+  const since = new Date(Date.now() - ECHO_WINDOW_MS).toISOString();
+  const camp = check(
+    await sdb().from('campaign_messages').select('id').eq('owner_id', owner).eq('channel', 'whatsapp').eq('to_address', phone).eq('body', body).gte('sent_at', since).limit(1),
+    'echo campaign',
+  ) as unknown[];
+  if (camp.length) return true;
+  const inb = check(
+    await sdb().from('inbox_messages').select('id').eq('owner_id', owner).eq('channel', 'whatsapp').eq('direction', 'out').eq('counterpart', phone).eq('body', body).gte('created_at', since).limit(1),
+    'echo inbox',
+  ) as unknown[];
+  return inb.length > 0;
 }
 
 async function applyStop(owner: string, phone: string): Promise<void> {
@@ -111,7 +158,7 @@ async function handleUpsert(acc: Account, data: unknown, res: InboundResult): Pr
       channel: 'whatsapp',
       wa_account_id: acc.id,
       counterpart: phone,
-      body: content.text.slice(0, MAX_BODY),
+      body: content.body.slice(0, MAX_BODY),
       has_attachments: content.hasAttachments,
       attachment_names: content.attachments.length ? content.attachments : null,
       kind: 'message',
@@ -119,21 +166,16 @@ async function handleUpsert(acc: Account, data: unknown, res: InboundResult): Pr
       created_at: timestamp(raw),
     };
     if (key.fromMe) {
-      // Сообщение клиента с телефона. Наши же отправки (кампании) уже есть в campaign_messages.
-      if (providerId) {
-        const ours = check(
-          await sdb().from('campaign_messages').select('id').eq('owner_id', acc.owner_id).eq('provider_id', providerId).limit(1),
-          'own provider id',
-        ) as unknown[];
-        if (ours.length) continue;
-      }
+      // Сообщение клиента с телефона. Наши же отправки (кампании, ответы из приложения) уже сохранены.
+      if (await isOurEcho(acc.owner_id, phone, content.body, providerId)) continue;
       const link = await linkFor(acc.owner_id, phone);
       if (await insertInbox({ ...base, ...link, direction: 'out', status: 'sent', sent_at: base.created_at })) res.stored++;
       continue;
     }
     const link = await linkFor(acc.owner_id, phone);
     if (await insertInbox({ ...base, ...link, direction: 'in', status: 'received' })) res.stored++;
-    if (isStopMessage(content.text)) {
+    // «Стоп» действует только от адресата, которому этот клиент реально писал.
+    if (link.campaign_message_id && content.text && isStopMessage(content.text)) {
       await applyStop(acc.owner_id, phone);
       res.stopped++;
     }

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildServer } from '../src/server';
+import { AUTH } from './worker-auth';
 
 process.env.DEBUG_ROUTES = '1';
 describe('POST /debug/dgis validation', () => {
@@ -86,7 +87,7 @@ describe('POST /jobs/send-tick', () => {
         return new Promise((r) => (release = () => r({ sent: 0, failed: 0, skipped: 0, requeued: 0 })));
       },
     });
-    const post = () => app.inject({ method: 'POST', url: '/jobs/send-tick' });
+    const post = () => app.inject({ method: 'POST', url: '/jobs/send-tick', headers: AUTH });
     expect((await post()).statusCode).toBe(202);
     expect((await post()).statusCode).toBe(409);
     release();
@@ -95,5 +96,26 @@ describe('POST /jobs/send-tick', () => {
     release();
     await new Promise((r) => setTimeout(r, 10));
     expect(calls).toBe(2);
+  });
+});
+
+describe('секрет воркера', () => {
+  const app = buildServer({ sendTick: async () => ({ sent: 0, failed: 0, skipped: 0, requeued: 0 }), imapTick: async () => ({ accounts: 0, fetched: 0, stored: 0 }) });
+  const jobs = ['/jobs/search', '/jobs/verify-email', '/jobs/send-tick', '/jobs/imap-tick', '/jobs/inbound-wa'];
+  it.each(jobs)('%s: без заголовка и с чужим секретом → 401', async (url) => {
+    expect((await app.inject({ method: 'POST', url, payload: {} })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url, payload: {}, headers: { 'x-worker-secret': 'wrong' } })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url, payload: {}, headers: { 'x-worker-secret': 'test-worker-secret-' } })).statusCode).toBe(401);
+  });
+  it('верный секрет пропускает; /health открыт', async () => {
+    expect((await app.inject({ method: 'POST', url: '/jobs/send-tick', headers: AUTH })).statusCode).toBe(202);
+    expect((await app.inject({ method: 'GET', url: '/health' })).statusCode).toBe(200);
+  });
+  it('секрет не задан в окружении → 401 даже с заголовком', async () => {
+    const prev = process.env.INBOUND_SECRET;
+    delete process.env.INBOUND_SECRET;
+    const r = await app.inject({ method: 'POST', url: '/jobs/send-tick', headers: { 'x-worker-secret': '' } });
+    process.env.INBOUND_SECRET = prev;
+    expect(r.statusCode).toBe(401);
   });
 });
