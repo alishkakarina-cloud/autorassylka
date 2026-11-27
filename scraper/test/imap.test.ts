@@ -47,6 +47,14 @@ describe('parseIncomingMail', () => {
     expect(m.bouncedAddress).toBe('nobody@example.org');
   });
 
+  it('«Undelivered» в теме без DSN-части — обычное письмо, не недоставка', async () => {
+    const raw = Buffer.from('From: x@example.net\r\nTo: b@example.com\r\nSubject: Undelivered Mail Returned\r\nMessage-ID: <u@example.net>\r\n\r\nПишите <ivan@example.net> срочно');
+    const m = await parseIncomingMail(raw);
+    expect(m.kind).toBe('message');
+    expect(m.bouncedAddress).toBeNull();
+    expect(m.text).toContain('<ivan@example.net>');
+  });
+
   it('автоответ', async () => {
     const m = await parseIncomingMail(eml('mail-autoreply'));
     expect(m.kind).toBe('auto_reply');
@@ -194,17 +202,21 @@ describe.skipIf(!hasEnv)('pollMailbox (живая БД)', () => {
     expect(f.ok(await f.admin.from('stop_list').select('id').eq('owner_id', s.owner)) as Row[]).toHaveLength(0);
   });
 
-  it('«Стоп, не пишите» → общий и личный стоп-листы, pending → skipped', async () => {
+  it('«Стоп, не пишите» от адреса, которому писали → стоп-листы, pending → skipped', async () => {
     const s = await setup();
-    const [l2] = await f.leads(s.owner, [{ email: 'bob@example.net' }]);
+    const [l2, l3] = await f.leads(s.owner, [{ email: 'bob@example.net' }, { email: 'bob2@example.net' }]);
     const camp2 = await f.campaign(s.owner, { channel: 'email' });
-    const pend = f.ok(
-      await f.admin
-        .from('campaign_messages')
-        .insert({ campaign_id: camp2, owner_id: s.owner, lead_id: l2.id, channel: 'email', to_address: 'bob@example.net', body: 'x', status: 'pending' })
-        .select('id')
-        .single(),
-    ) as { id: string };
+    const camp3 = await f.campaign(s.owner, { channel: 'email' });
+    const ins = async (campaign_id: string, lead_id: string, status: string) =>
+      f.ok(
+        await f.admin
+          .from('campaign_messages')
+          .insert({ campaign_id, owner_id: s.owner, lead_id, channel: 'email', to_address: 'bob@example.net', body: 'x', status, sent_at: status === 'sent' ? new Date().toISOString() : null })
+          .select('id')
+          .single(),
+      ) as { id: string };
+    await ins(camp2, l2.id, 'sent');
+    const pend = await ins(camp3, l3.id, 'pending');
     const { client } = fakeImap({ mails: [{ uid: 1, source: eml('mail-stop') }] });
     try {
       await pollMailbox(s.accId, deps(client));
@@ -217,6 +229,116 @@ describe.skipIf(!hasEnv)('pollMailbox (живая БД)', () => {
     } finally {
       await f.admin.from('global_stop_list').delete().eq('value', 'bob@example.net');
     }
+  });
+
+  it('поддельный «стоп» от адреса, которому не писали → письмо сохранено, стоп-листов нет', async () => {
+    const s = await setup();
+    const { client } = fakeImap({ mails: [{ uid: 1, source: eml('mail-stop') }] });
+    await pollMailbox(s.accId, deps(client));
+    expect(await inbox(s.owner)).toHaveLength(1);
+    expect(f.ok(await f.admin.from('stop_list').select('id').eq('owner_id', s.owner)) as Row[]).toHaveLength(0);
+    expect(f.ok(await f.admin.from('global_stop_list').select('value').eq('value', 'bob@example.net')) as Row[]).toHaveLength(0);
+  });
+
+  it('поддельная недоставка: адрес, на который не писали → ничего не меняется', async () => {
+    const s = await setup(); // клиент писал только client1@example.net
+    const { client } = fakeImap({ mails: [{ uid: 1, source: eml('mail-bounce') }] });
+    await pollMailbox(s.accId, deps(client));
+    const cm = f.ok(await f.admin.from('campaign_messages').select('status, error').eq('id', s.cmId).single()) as Row;
+    expect(cm).toEqual({ status: 'sent', error: null });
+    expect(f.ok(await f.admin.from('stop_list').select('id').eq('owner_id', s.owner)) as Row[]).toHaveLength(0);
+    expect((await inbox(s.owner))[0]).toMatchObject({ kind: 'bounce' });
+  });
+
+  it('DSN со ссылкой на Message-ID другого адреса → то сообщение не failed', async () => {
+    const s = await setup(); // cm: client1, provider_id <orig-1@example.com>
+    const raw = Buffer.from(
+      eml('mail-bounce').toString('utf8').replace('Subject: Undelivered', 'References: <orig-1@example.com>\nIn-Reply-To: <orig-1@example.com>\nSubject: Undelivered'),
+    );
+    const { client } = fakeImap({ mails: [{ uid: 1, source: raw }] });
+    await pollMailbox(s.accId, deps(client));
+    const cm = f.ok(await f.admin.from('campaign_messages').select('status').eq('id', s.cmId).single()) as Row;
+    expect(cm.status).toBe('sent');
+  });
+
+  it('недоставка: pending этого клиента на тот адрес → skipped «Адрес не существует»; общий стоп-лист не трогается', async () => {
+    const s = await setup();
+    f.ok(await f.admin.from('campaign_messages').update({ to_address: 'nobody@example.org' }).eq('id', s.cmId));
+    const [l2] = await f.leads(s.owner, [{ email: 'nobody@example.org' }]);
+    const camp2 = await f.campaign(s.owner, { channel: 'email' });
+    const pend = f.ok(
+      await f.admin
+        .from('campaign_messages')
+        .insert({ campaign_id: camp2, owner_id: s.owner, lead_id: l2.id, channel: 'email', to_address: 'nobody@example.org', body: 'x', status: 'pending' })
+        .select('id')
+        .single(),
+    ) as { id: string };
+    const { client } = fakeImap({ mails: [{ uid: 1, source: eml('mail-bounce') }] });
+    await pollMailbox(s.accId, deps(client));
+    const cm = f.ok(await f.admin.from('campaign_messages').select('status, error').eq('id', pend.id).single()) as Row;
+    expect(cm).toEqual({ status: 'skipped', error: 'Адрес не существует' });
+    expect(f.ok(await f.admin.from('global_stop_list').select('value').eq('value', 'nobody@example.org')) as Row[]).toHaveLength(0);
+  });
+
+  it('мягкая недоставка (4.x.x): сохраняется как bounce, без последствий', async () => {
+    const s = await setup();
+    f.ok(await f.admin.from('campaign_messages').update({ to_address: 'nobody@example.org' }).eq('id', s.cmId));
+    const raw = Buffer.from(eml('mail-bounce').toString('utf8').replace('Status: 5.1.1', 'Status: 4.2.2'));
+    const { client } = fakeImap({ mails: [{ uid: 1, source: raw }] });
+    await pollMailbox(s.accId, deps(client));
+    const cm = f.ok(await f.admin.from('campaign_messages').select('status').eq('id', s.cmId).single()) as Row;
+    expect(cm.status).toBe('sent');
+    expect(f.ok(await f.admin.from('stop_list').select('id').eq('owner_id', s.owner)) as Row[]).toHaveLength(0);
+    expect((await inbox(s.owner))[0]).toMatchObject({ kind: 'bounce' });
+  });
+
+  it('плохое письмо не блокирует ящик: остальные обработаны, курсор сдвинут', async () => {
+    const s = await setup();
+    const { client } = fakeImap({
+      mails: [
+        { uid: 1, source: {} as unknown as Buffer },
+        { uid: 2, source: eml('mail-reply') },
+      ],
+    });
+    const r = await pollMailbox(s.accId, deps(client));
+    expect(r).toEqual({ fetched: 2, stored: 1 });
+    const acc = f.ok(await f.admin.from('email_accounts').select('imap_status, imap_last_uid').eq('id', s.accId).single()) as Row;
+    expect(acc).toMatchObject({ imap_status: 'ok', imap_last_uid: 2 });
+  });
+
+  it('зависший сервер: таймаут ящика → imap_status=error', async () => {
+    const s = await setup();
+    const { client } = fakeImap({});
+    client.connect = () => new Promise(() => {});
+    await pollMailbox(s.accId, deps(client), 200);
+    const acc = f.ok(await f.admin.from('email_accounts').select('imap_status, imap_error').eq('id', s.accId).single()) as Row;
+    expect(acc).toMatchObject({ imap_status: 'error', imap_error: 'Сервер входящих не отвечает' });
+  });
+
+  it('старый ящик без imap_host: сервер берётся из SMTP и сохраняется', async () => {
+    const s = await setup();
+    f.ok(await f.admin.from('email_accounts').update({ imap_host: null }).eq('id', s.accId));
+    const { client } = fakeImap({});
+    const resolved: string[] = [];
+    await pollMailbox(s.accId, { ...deps(client), resolveHost: async (h) => (resolved.push(h), ['93.184.216.34']) });
+    expect(resolved).toEqual(['imap.example.com']);
+    const acc = f.ok(await f.admin.from('email_accounts').select('imap_host, imap_status').eq('id', s.accId).single()) as Row;
+    expect(acc).toMatchObject({ imap_host: 'imap.example.com', imap_status: 'ok' });
+  });
+
+  it('порт: 143 → STARTTLS (не secure), чужой порт → «Недопустимый порт IMAP»', async () => {
+    const s = await setup();
+    const { client } = fakeImap({});
+    const seen: { port: number; secure: boolean }[] = [];
+    const d: ImapDeps = { ...deps(client), createClient: (c) => (seen.push({ port: c.port, secure: c.secure }), client) };
+    f.ok(await f.admin.from('email_accounts').update({ imap_port: 143 }).eq('id', s.accId));
+    await pollMailbox(s.accId, d);
+    expect(seen).toEqual([{ port: 143, secure: false }]);
+    f.ok(await f.admin.from('email_accounts').update({ imap_port: 25 }).eq('id', s.accId));
+    await pollMailbox(s.accId, d);
+    expect(seen).toHaveLength(1);
+    const acc = f.ok(await f.admin.from('email_accounts').select('imap_error').eq('id', s.accId).single()) as Row;
+    expect(acc.imap_error).toBe('Недопустимый порт IMAP');
   });
 
   it('неверный пароль: imap_status=error, понятный текст, статус отправки не тронут (Review Focus 5)', async () => {
@@ -235,12 +357,20 @@ describe.skipIf(!hasEnv)('pollMailbox (живая БД)', () => {
     expect(acc.imap_error).toBe('Недопустимый адрес сервера');
   });
 
-  it('runImapTick пропускает ящики без imap_enabled', async () => {
+  it('runImapTick: выключенные ящики пропускаются, после ошибки входа — пауза на час', async () => {
     const s = await setup();
     f.ok(await f.admin.from('email_accounts').update({ imap_enabled: false }).eq('id', s.accId));
     const { client } = fakeImap({ authFail: true });
-    await runImapTick(deps(client));
-    const acc = f.ok(await f.admin.from('email_accounts').select('imap_status').eq('id', s.accId).single()) as Row;
-    expect(acc.imap_status).toBeNull();
+    let created = 0;
+    const d: ImapDeps = { ...deps(client), createClient: () => (created++, client) };
+    await runImapTick(d, Date.now, [s.accId]);
+    expect(created).toBe(0);
+    f.ok(await f.admin.from('email_accounts').update({ imap_enabled: true }).eq('id', s.accId));
+    await runImapTick(d, Date.now, [s.accId]); // ошибка входа
+    expect(created).toBe(1);
+    await runImapTick(d, Date.now, [s.accId]); // меньше часа — не стучимся
+    expect(created).toBe(1);
+    await runImapTick(d, () => Date.now() + 61 * 60_000, [s.accId]); // час прошёл
+    expect(created).toBe(2);
   });
 });

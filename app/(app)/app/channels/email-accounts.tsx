@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createBrowserClient } from "@/lib/supabase/browser";
-import { EMAIL_ACCOUNT_COLUMNS, emailStatusLabel, type EmailAccount } from "@/lib/email-accounts";
+import { EMAIL_ACCOUNT_COLUMNS, deriveImapHost, emailStatusLabel, type EmailAccount } from "@/lib/email-accounts";
 import { EMAIL_PRESETS, IMAP_PORTS, SMTP_PORTS } from "@/lib/validation/email-account";
 import { addEmailAccount, removeEmailAccount, retryEmailVerify } from "./email-actions";
 
@@ -86,6 +86,9 @@ export function EmailAccounts({
                   {r.smtp_host}:{r.smtp_port} · до {r.daily_limit} писем в день
                 </p>
                 {r.status === "error" && r.last_error && <p className="text-sm text-destructive">{r.last_error}</p>}
+                {r.imap_enabled && !r.imap_host && !deriveImapHost(r.smtp_host) && (
+                  <p className="text-sm text-muted-foreground">Входящие: сервер не указан</p>
+                )}
                 {r.imap_enabled && r.imap_status === "error" && r.imap_error && (
                   <p className="text-sm text-destructive">Не удаётся читать входящие: {r.imap_error}</p>
                 )}
