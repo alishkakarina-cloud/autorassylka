@@ -1157,6 +1157,10 @@ export type Database = {
         Returns: number
       }
       skip_stopped_messages: { Args: { p_owner: string }; Returns: number }
+      stop_error_text: {
+        Args: { p_owner: string; p_value: string }
+        Returns: string
+      }
       stop_value_norm: { Args: { v: string }; Returns: string }
       wa_slots_left: { Args: never; Returns: number }
     }

@@ -172,6 +172,42 @@ describe.skipIf(!hasEnv)('live: ответы из кабинета', () => {
     expect(await row(id)).toMatchObject({ status: 'failed', error: 'Получатель отписался' });
   });
 
+  it('адрес, на который письмо не дошло, → failed «Адрес не существует»; отписка → «Получатель отписался»', async () => {
+    const owner = await fx.client();
+    const e = await fx.emailAccount(owner);
+    const bounced = await thread(owner, { email: e, counterpart: 'gone@example.com' });
+    const unsub = await thread(owner, { email: e, counterpart: 'unsub@example.com' });
+    fx.ok(await fx.admin.from('stop_list').insert({ owner_id: owner, value: 'gone@example.com', kind: 'email', reason: 'Адрес не существует' }));
+    fx.ok(await fx.admin.from('stop_list').insert({ owner_id: owner, value: 'unsub@example.com', kind: 'email', reason: 'Отписался по ссылке' }));
+    const m = mail();
+    await tick(owner, { mail: m });
+    expect(m.calls).toHaveLength(0);
+    expect(await row(bounced)).toMatchObject({ status: 'failed', error: 'Адрес не существует' });
+    expect(await row(unsub)).toMatchObject({ status: 'failed', error: 'Получатель отписался' });
+  });
+
+  it('не больше одного ответа на номер за тик; второй уходит в следующий', async () => {
+    const owner = await fx.client();
+    const a = await fx.wa(owner);
+    const id1 = await thread(owner, { wa: a.id, counterpart: '+996555810001' });
+    const id2 = await thread(owner, { wa: a.id, counterpart: '+996555810002' });
+    const w = wa();
+    await tick(owner, { wa: w });
+    expect(w.calls).toHaveLength(1);
+    expect([(await row(id1)).status, (await row(id2)).status].sort()).toEqual(['queued', 'sent']);
+    await tick(owner, { wa: w });
+    expect(w.calls).toHaveLength(2);
+    expect((await row(id1)).status).toBe('sent');
+    expect((await row(id2)).status).toBe('sent');
+  });
+
+  it('тема письма длиннее 500 символов отвергается базой', async () => {
+    const owner = await fx.client();
+    const e = await fx.emailAccount(owner);
+    const r = await fx.admin.from('inbox_messages').insert({ owner_id: owner, channel: 'email', email_account_id: e, direction: 'in', counterpart: 'x@example.com', subject: 'я'.repeat(501), body: 'x', status: 'received' });
+    expect(r.error).not.toBeNull();
+  });
+
   it('зависший sending: без попытки → queued и уходит; с попыткой → failed без повтора', async () => {
     const owner = await fx.client();
     const a = await fx.wa(owner);

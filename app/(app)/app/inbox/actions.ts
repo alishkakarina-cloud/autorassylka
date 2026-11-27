@@ -21,6 +21,7 @@ const replyBodySchema = z
 
 /** Ошибки защиты в базе (триггер inbox_messages) → понятный текст. */
 function replyErrorText(message: string): string {
+  if (message.includes("Адрес не существует")) return "Адрес не существует — отправлять ему нельзя";
   if (message.includes("Получатель отписался")) return "Получатель отписался — отправлять ему нельзя";
   if (message.includes("Слишком много ответов за сутки")) return "Слишком много ответов за сутки. Попробуйте завтра";
   if (message.includes("Переписка не найдена")) return NOT_FOUND;
@@ -63,7 +64,7 @@ export async function sendReply(threadKey: unknown, body: unknown): Promise<Repl
   }
   const leadId = data.find((m) => m.lead_id)?.lead_id ?? null;
   const lastSubject = data.find((m) => m.subject)?.subject ?? "";
-  const subject = key.data.channel === "email" ? `Re: ${lastSubject.replace(/^(re:\s*)+/i, "").trim()}`.trim() : null;
+  const subject = key.data.channel === "email" ? `Re: ${lastSubject.replace(/^(re:\s*)+/i, "").trim()}`.trim().slice(0, 500) : null;
 
   const { error: insErr } = await supabase.from("inbox_messages").insert({
     owner_id: me.id,

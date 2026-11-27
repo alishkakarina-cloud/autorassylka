@@ -231,11 +231,11 @@ describe.skipIf(!hasEnv)('pollMailbox (живая БД)', () => {
     }
   });
 
-  it('поддельный «стоп» от адреса, которому не писали → письмо сохранено, стоп-листов нет', async () => {
+  it('поддельный «стоп» от адреса, которому не писали → письмо не сохранено, стоп-листов нет', async () => {
     const s = await setup();
     const { client } = fakeImap({ mails: [{ uid: 1, source: eml('mail-stop') }] });
     await pollMailbox(s.accId, deps(client));
-    expect(await inbox(s.owner)).toHaveLength(1);
+    expect(await inbox(s.owner)).toHaveLength(0);
     expect(f.ok(await f.admin.from('stop_list').select('id').eq('owner_id', s.owner)) as Row[]).toHaveLength(0);
     expect(f.ok(await f.admin.from('global_stop_list').select('value').eq('value', 'bob@example.net')) as Row[]).toHaveLength(0);
   });
@@ -304,6 +304,72 @@ describe.skipIf(!hasEnv)('pollMailbox (живая БД)', () => {
     expect(r).toEqual({ fetched: 2, stored: 1 });
     const acc = f.ok(await f.admin.from('email_accounts').select('imap_status, imap_last_uid').eq('id', s.accId).single()) as Row;
     expect(acc).toMatchObject({ imap_status: 'ok', imap_last_uid: 2 });
+  });
+
+  it('посторонний отправитель (клиент ему не писал, переписки нет) → ничего не сохраняется; с существующей перепиской — сохраняется', async () => {
+    const s = await setup(); // клиент писал только client1@example.net; mail-stop — от bob@example.net
+    const { client } = fakeImap({ mails: [{ uid: 1, source: eml('mail-stop') }] });
+    expect(await pollMailbox(s.accId, deps(client))).toEqual({ fetched: 1, stored: 0 });
+    expect(await inbox(s.owner)).toHaveLength(0);
+    f.ok(await f.admin.from('inbox_messages').insert({ owner_id: s.owner, channel: 'email', direction: 'out', counterpart: 'bob@example.net', body: 'раньше', status: 'sent', sent_at: new Date().toISOString() }).select('id').single());
+    f.ok(await f.admin.from('email_accounts').update({ imap_last_uid: 0, imap_uidvalidity: 1 }).eq('id', s.accId));
+    try {
+      expect(await pollMailbox(s.accId, deps(client))).toEqual({ fetched: 1, stored: 1 });
+      expect((await inbox(s.owner)).find((r) => r.direction === 'in')).toMatchObject({ counterpart: 'bob@example.net', campaign_id: null });
+    } finally {
+      await f.admin.from('global_stop_list').delete().eq('value', 'bob@example.net');
+    }
+  });
+
+  it('автоответ от адреса, которому не писали → не сохраняется', async () => {
+    const s = await setup();
+    f.ok(await f.admin.from('campaign_messages').update({ to_address: 'other@example.net' }).eq('id', s.cmId));
+    const raw = Buffer.from(eml('mail-autoreply').toString('utf8').replace(/^(In-Reply-To|References):.*\r?\n/gim, ''));
+    const { client } = fakeImap({ mails: [{ uid: 1, source: raw }] });
+    expect(await pollMailbox(s.accId, deps(client))).toEqual({ fetched: 1, stored: 0 });
+    expect(await inbox(s.owner)).toHaveLength(0);
+  });
+
+  /** Ящик с N письмами без тела (разбор мгновенный): fetch отдаёт первые `yieldN`, потом бросает ошибку или зависает. */
+  function interrupted(total: number, yieldN: number, mode: 'throw' | 'hang') {
+    const { client } = fakeImap({ mails: Array.from({ length: total }, (_, i) => ({ uid: i + 1, source: undefined as unknown as Buffer })) });
+    client.fetch = () =>
+      (async function* () {
+        for (let uid = 1; uid <= yieldN; uid++) yield { uid } as ImapFetched;
+        if (mode === 'throw') throw Object.assign(new Error('reset'), { code: 'ECONNRESET' });
+        await new Promise(() => {});
+      })();
+    return client;
+  }
+  const cursor = async (id: string) =>
+    f.ok(await f.admin.from('email_accounts').select('imap_last_uid, imap_uidvalidity, imap_status').eq('id', id).single()) as Row;
+
+  it('обрыв после 15 из 30 писем: курсор сдвинут на 15-е, не остаётся на старом месте', async () => {
+    const s = await setup();
+    f.ok(await f.admin.from('email_accounts').update({ imap_uidvalidity: 1, imap_last_uid: 0 }).eq('id', s.accId));
+    await pollMailbox(s.accId, deps(interrupted(30, 15, 'throw')));
+    expect(await cursor(s.accId)).toMatchObject({ imap_last_uid: 15, imap_uidvalidity: 1, imap_status: 'error' });
+    // следующий опрос продолжает с 16-го
+    const { client, calls } = fakeImap({ mails: Array.from({ length: 30 }, (_, i) => ({ uid: i + 1, source: undefined as unknown as Buffer })) });
+    await pollMailbox(s.accId, deps(client));
+    expect(String(calls.search?.uid)).toBe('16:*');
+    expect((await cursor(s.accId)).imap_last_uid).toBe(30);
+  });
+
+  it('таймаут посреди чтения (сервер завис после 12 писем): курсор сохранён на 12-м', async () => {
+    const s = await setup();
+    f.ok(await f.admin.from('email_accounts').update({ imap_uidvalidity: 1, imap_last_uid: 0 }).eq('id', s.accId));
+    await pollMailbox(s.accId, deps(interrupted(30, 12, 'hang')), 1500);
+    expect(await cursor(s.accId)).toMatchObject({ imap_last_uid: 12, imap_status: 'error' });
+  });
+
+  it('за один опрос не больше 50 писем; остальные — в следующий', async () => {
+    const s = await setup();
+    const mails = Array.from({ length: 120 }, (_, i) => ({ uid: i + 1, source: undefined as unknown as Buffer }));
+    const { client } = fakeImap({ mails });
+    f.ok(await f.admin.from('email_accounts').update({ imap_uidvalidity: 1, imap_last_uid: 0 }).eq('id', s.accId));
+    expect((await pollMailbox(s.accId, deps(client))).fetched).toBe(50);
+    expect((await cursor(s.accId)).imap_last_uid).toBe(50);
   });
 
   it('зависший сервер: таймаут ящика → imap_status=error', async () => {

@@ -11,7 +11,8 @@ import { safeSmtpAddresses } from '../send/email';
 import { isStopMessage } from './stop-words';
 
 export const MAX_BODY = 20_000;
-const MAX_PER_POLL = 200;
+const MAX_PER_POLL = 50;
+const CURSOR_EVERY = 10;
 const FIRST_SYNC = 50;
 const MAX_SOURCE_BYTES = 1_000_000;
 const MAILBOX_TIMEOUT_MS = 60_000;
@@ -291,6 +292,15 @@ async function sentTo(db: SupabaseClient, owner: string, addr: string): Promise<
   return rows[0] ? { campaign_message_id: rows[0].id, campaign_id: rows[0].campaign_id, lead_id: rows[0].lead_id } : null;
 }
 
+/** Есть ли у владельца переписка (хоть одно сообщение) с этим собеседником в канале. */
+export async function threadExists(db: SupabaseClient, owner: string, channel: 'email' | 'whatsapp', counterpart: string): Promise<boolean> {
+  const rows = chk(
+    await db.from('inbox_messages').select('id').eq('owner_id', owner).eq('channel', channel).eq('counterpart', counterpart).limit(1),
+    'thread exists',
+  ) as unknown[];
+  return rows.length > 0;
+}
+
 async function matchCampaign(db: SupabaseClient, owner: string, ids: string[], addr: string): Promise<Matched> {
   const cands = [...new Set(ids.filter(Boolean).flatMap((i) => [bare(i), `<${bare(i)}>`]))];
   if (cands.length) {
@@ -367,6 +377,9 @@ export async function storeIncoming(
   const match = isBounce
     ? ((await sentTo(db, owner, mail.bouncedAddress ?? '')) ?? NO_MATCH)
     : await matchCampaign(db, owner, [mail.inReplyTo ?? '', ...mail.references], counterpart);
+  // Храним только ответы на кампании: адресат из рассылки клиента или уже существующая переписка. Остальное — не сохраняем.
+  // Недоставки обрабатываются отдельно (правило R) и этой проверке не подчиняются.
+  if (!isBounce && !match.campaign_message_id && !(await threadExists(db, owner, 'email', counterpart))) return false;
 
   const { error } = await db.from('inbox_messages').insert({
     owner_id: owner,
@@ -410,10 +423,29 @@ async function saveStatus(db: SupabaseClient, id: string, patch: Record<string, 
 
 class Aborted extends Error {}
 
+/** Курсор чтения: UID идут по возрастанию, поэтому сохраняем прогресс по ходу (и при обрыве), а не только в конце. */
+interface Cursor {
+  validity: number;
+  lastUid: number;
+  saved: number;
+}
+interface Ctl {
+  aborted: boolean;
+  client: ImapLike | null;
+  cur: Cursor | null;
+}
+
+async function saveCursor(db: SupabaseClient, id: string, cur: Cursor | null): Promise<void> {
+  if (!cur || cur.lastUid <= cur.saved) return;
+  const upTo = cur.lastUid;
+  chk(await db.from('email_accounts').update({ imap_uidvalidity: cur.validity, imap_last_uid: upTo }).eq('id', id), 'save imap cursor');
+  cur.saved = Math.max(cur.saved, upTo);
+}
+
 async function pollInner(
   accountId: string,
   deps: ImapDeps,
-  ctl: { aborted: boolean; client: ImapLike | null },
+  ctl: Ctl,
 ): Promise<{ fetched: number; stored: number }> {
   const db = deps.db();
   const acc = chk(await db.from('email_accounts').select(ACC_COLS).eq('id', accountId).maybeSingle(), 'load account') as Account | null;
@@ -454,6 +486,8 @@ async function pollInner(
     const found = await client.search({ uid: `${start}:*` }, { uid: true });
     const uids = (found || []).filter((u) => u >= start).sort((a, b) => a - b).slice(0, MAX_PER_POLL);
     let lastUid = sameBox ? Number(acc.imap_last_uid) : start - 1;
+    const cur: Cursor = { validity, lastUid, saved: sameBox ? lastUid : -1 };
+    ctl.cur = cur;
     const own = acc.from_email.toLowerCase();
     if (uids.length) {
       // Письма обрабатываются по одному, сразу по мере получения (не копятся в памяти).
@@ -473,6 +507,10 @@ async function pollInner(
           console.error('imap message failed', acc.id, msg.uid, e instanceof Error ? e.message : e);
         }
         lastUid = Math.max(lastUid, msg.uid);
+        cur.lastUid = lastUid;
+        if (fetched % CURSOR_EVERY === 0) {
+          await saveCursor(db, acc.id, cur).catch((e) => console.error('imap cursor save failed', acc.id, e instanceof Error ? e.message : e));
+        }
       }
     }
     if (ctl.aborted) throw new Aborted();
@@ -484,6 +522,8 @@ async function pollInner(
     });
     return { fetched, stored };
   } catch (e) {
+    // Обрыв (таймаут, сеть): то, что уже обработано, не читаем заново.
+    await saveCursor(db, acc.id, ctl.cur).catch((er) => console.error('imap cursor save failed', acc.id, er instanceof Error ? er.message : er));
     if (e instanceof Aborted) return { fetched, stored };
     return await fail(e);
   } finally {
@@ -506,7 +546,7 @@ export async function pollMailbox(
   deps: ImapDeps = defaultDeps(),
   timeoutMs: number = MAILBOX_TIMEOUT_MS,
 ): Promise<{ fetched: number; stored: number }> {
-  const ctl: { aborted: boolean; client: ImapLike | null } = { aborted: false, client: null };
+  const ctl: Ctl = { aborted: false, client: null, cur: null };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<'timeout'>((resolve) => {
     timer = setTimeout(() => resolve('timeout'), timeoutMs);
@@ -522,6 +562,7 @@ export async function pollMailbox(
     } catch {
       /* ignore */
     }
+    await saveCursor(deps.db(), accountId, ctl.cur).catch((e) => console.error('imap cursor save failed', accountId, e instanceof Error ? e.message : e));
     await saveStatus(deps.db(), accountId, { imap_status: 'error', imap_error: friendlyImapError({ code: 'ETIMEOUT' }) });
     return { fetched: 0, stored: 0 };
   } finally {

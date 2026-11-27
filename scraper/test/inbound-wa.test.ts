@@ -129,7 +129,7 @@ describe('messages.upsert', () => {
     expect(by('D8').attachment_names[0]).toHaveLength(200);
   });
 
-  it('привязка только к отправленным: pending-сообщение на номер не считается', async () => {
+  it('привязка только к отправленным: pending-сообщение на номер не считается — ответ не сохраняется', async () => {
     const s = await setup();
     const [other] = await f.leads(s.owner, [{ mobile: true }]);
     f.ok(
@@ -139,9 +139,30 @@ describe('messages.upsert', () => {
         .select('id')
         .single(),
     );
-    await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(other.phone!), fromMe: false, id: 'P1' }, { conversation: 'алло' }));
-    const row = (await inbox(s.owner)).find((r) => r.provider_id === 'P1')!;
-    expect(row).toMatchObject({ lead_id: null, campaign_id: null, campaign_message_id: null });
+    expect((await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(other.phone!), fromMe: false, id: 'P1' }, { conversation: 'алло' }))).stored).toBe(0);
+    expect((await inbox(s.owner)).find((r) => r.provider_id === 'P1')).toBeUndefined();
+  });
+
+  it('посторонний отправитель (клиент ему не писал, переписки нет) → ничего не сохраняется', async () => {
+    const s = await setup();
+    const r = await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid('+996700000001'), fromMe: false, id: 'X1' }, { conversation: 'реклама' }));
+    expect(r).toEqual({ stored: 0, status: 0, stopped: 0 });
+    expect(await inbox(s.owner)).toHaveLength(0);
+  });
+
+  it('посторонний, но переписка уже есть (например, ответ клиента из кабинета) → сохраняется без привязки к кампании', async () => {
+    const s = await setup();
+    const phone = '+996700000002';
+    f.ok(await f.admin.from('inbox_messages').insert({ owner_id: s.owner, channel: 'whatsapp', direction: 'out', counterpart: phone, body: 'старое', status: 'sent', sent_at: new Date().toISOString() }).select('id').single());
+    expect((await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(phone), fromMe: false, id: 'X2' }, { conversation: 'отвечаю' }))).stored).toBe(1);
+    expect((await inbox(s.owner)).find((r) => r.provider_id === 'X2')).toMatchObject({ direction: 'in', campaign_id: null });
+  });
+
+  it('личный чат клиента с телефона (fromMe, переписки нет) → ничего не сохраняется', async () => {
+    const s = await setup();
+    const r = await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid('+996700000003'), fromMe: true, id: 'X3' }, { conversation: 'мама, привет' }));
+    expect(r.stored).toBe(0);
+    expect(await inbox(s.owner)).toHaveLength(0);
   });
 
   it('«СТОП» → сохранено, стоп-листы, pending → skipped', async () => {
@@ -168,13 +189,13 @@ describe('messages.upsert', () => {
     expect(f.ok(await f.admin.from('stop_list').select('id').eq('owner_id', s.owner).eq('value', s.phone))).toHaveLength(1);
   });
 
-  it('«СТОП» от номера, которому клиент не писал → сообщение сохранено, стоп-листы пусты', async () => {
+  it('«СТОП» от номера, которому клиент не писал → не сохранено, стоп-листы пусты', async () => {
     const s = await setup();
     const [stranger] = await f.leads(s.owner, [{ mobile: true }]); // лид есть, сообщений ему не отправляли
     await f.addGlobalStop(stranger.phone!); // для уборки
     await f.admin.from('global_stop_list').delete().eq('value', stranger.phone!);
     const r = await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(stranger.phone!), fromMe: false, id: 'S9' }, { conversation: 'стоп' }));
-    expect(r).toEqual({ stored: 1, status: 0, stopped: 0 });
+    expect(r).toEqual({ stored: 0, status: 0, stopped: 0 });
     expect(f.ok(await f.admin.from('global_stop_list').select('value').eq('value', stranger.phone!))).toHaveLength(0);
     expect(f.ok(await f.admin.from('stop_list').select('id').eq('owner_id', s.owner))).toHaveLength(0);
   });
@@ -195,21 +216,38 @@ describe('messages.upsert', () => {
     expect((await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: true, id: 'E4' }, { conversation: 'Привет' }))).stored).toBe(1);
   });
 
-  it('fromMe: сохраняется как исходящее sent; эхо нашей кампании и дубль — нет', async () => {
+  it('fromMe: в существующей переписке сохраняется как исходящее sent; эхо нашей кампании и дубль — нет; без переписки — нет', async () => {
     const s = await setup();
     const own = upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: true, id: s.cm.provider_id }, { conversation: 'Привет' });
     expect((await handleInboundWa(own)).stored).toBe(0);
     const ev = upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: true, id: 'M1' }, { conversation: 'Ответил с телефона' });
+    expect((await handleInboundWa(ev)).stored).toBe(0); // переписки ещё нет (клиент только писал в кампании)
+    expect(await inbox(s.owner)).toHaveLength(0);
+    expect((await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: false, id: 'M0' }, { conversation: 'Здравствуйте' }))).stored).toBe(1);
     expect((await handleInboundWa(ev)).stored).toBe(1);
     expect((await handleInboundWa(ev)).stored).toBe(0);
     const rows = await inbox(s.owner);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ direction: 'out', status: 'sent', body: 'Ответил с телефона', counterpart: s.phone, lead_id: s.lead.id });
-    expect(rows[0].sent_at).toBeTruthy();
+    const out = rows.find((r) => r.provider_id === 'M1')!;
+    expect(out).toMatchObject({ direction: 'out', status: 'sent', body: 'Ответил с телефона', counterpart: s.phone, lead_id: s.lead.id });
+    expect(out.sent_at).toBeTruthy();
+  });
+
+  it('эхо: ответ из кабинета, пролежавший в очереди дольше 5 минут, но отправленный только что — не дублируется', async () => {
+    const s = await setup();
+    const old = new Date(Date.now() - 30 * 60_000).toISOString();
+    f.ok(
+      await f.admin
+        .from('inbox_messages')
+        .insert({ owner_id: s.owner, channel: 'whatsapp', direction: 'out', counterpart: s.phone, body: 'Долго ждал', status: 'sent', created_at: old, claimed_at: new Date().toISOString(), sent_at: new Date().toISOString() })
+        .select('id')
+        .single(),
+    );
+    expect((await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: true, id: 'Q1' }, { conversation: 'Долго ждал' }))).stored).toBe(0);
   });
 
   it('«стоп» в исходящем (fromMe) стоп-листы не трогает', async () => {
     const s = await setup();
+    await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: false, id: 'M2a' }, { conversation: 'привет' }));
     const r = await handleInboundWa(upsert(s.wa.instance, { remoteJid: jid(s.phone), fromMe: true, id: 'M2' }, { conversation: 'стоп' }));
     expect(r.stopped).toBe(0);
     expect(f.ok(await f.admin.from('stop_list').select('id').eq('owner_id', s.owner))).toHaveLength(0);

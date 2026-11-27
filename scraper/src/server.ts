@@ -36,6 +36,18 @@ export function workerAuthOk(header: unknown): boolean {
   return timingSafeEqual(h(header), h(secret));
 }
 
+/** Защищённый путь /jobs/*: проверяем и по найденному маршруту, и по декодированному пути (/%6Aobs/... Fastify декодирует сам). */
+export function isJobsRequest(url: string, routeUrl?: string): boolean {
+  if (routeUrl?.startsWith('/jobs/')) return true;
+  let path = url.split('?')[0].split('#')[0];
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    return path.includes('%'); // битая кодировка: не пропускаем без секрета
+  }
+  return path.replace(/^\/+/, '/').toLowerCase().startsWith('/jobs');
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Поиски, которые сейчас выполняются в этом процессе: повторный запрос того же id → 409. */
@@ -52,7 +64,7 @@ export function buildServer(opts: { runDeps?: RunDeps; sendDeps?: Partial<SendDe
   app.get('/health', async () => ({ ok: true }));
   // Все /jobs/* вызывает только n8n и только с общим секретом.
   app.addHook('onRequest', async (req, reply) => {
-    if (req.url.startsWith('/jobs/') && !workerAuthOk(req.headers['x-worker-secret'])) {
+    if (isJobsRequest(req.url, req.routeOptions?.url) && !workerAuthOk(req.headers['x-worker-secret'])) {
       return reply.code(401).send({ error: 'unauthorized' });
     }
   });

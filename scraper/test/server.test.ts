@@ -107,6 +107,14 @@ describe('секрет воркера', () => {
     expect((await app.inject({ method: 'POST', url, payload: {}, headers: { 'x-worker-secret': 'wrong' } })).statusCode).toBe(401);
     expect((await app.inject({ method: 'POST', url, payload: {}, headers: { 'x-worker-secret': 'test-worker-secret-' } })).statusCode).toBe(401);
   });
+  it.each(['/%6Aobs/send-tick', '/%6aobs/imap-tick', '/jobs%2Fsend-tick', '//jobs/send-tick', '/JOBS/send-tick', '/%6Aobs/nope', '/jobs/%zz'])(
+    'закодированный путь %s без секрета не доходит до обработчика',
+    async (url) => {
+      const r = await app.inject({ method: 'POST', url, payload: {} });
+      expect([400, 401, 404]).toContain(r.statusCode);
+      if (url === '/%6Aobs/send-tick' || url === '/%6aobs/imap-tick') expect(r.statusCode).toBe(401);
+    },
+  );
   it('верный секрет пропускает; /health открыт', async () => {
     expect((await app.inject({ method: 'POST', url: '/jobs/send-tick', headers: AUTH })).statusCode).toBe(202);
     expect((await app.inject({ method: 'GET', url: '/health' })).statusCode).toBe(200);

@@ -1,6 +1,7 @@
 // Входящие WhatsApp и статусы доставки: тело вебхука Evolution (пересылает n8n) → inbox_messages / campaign_messages.
 import { check, sdb } from '../send/db';
 import { isStopMessage } from './stop-words';
+import { threadExists } from './imap';
 
 export interface InboundResult {
   stored: number;
@@ -123,8 +124,19 @@ async function isOurEcho(owner: string, phone: string, body: string, providerId:
     'echo campaign',
   ) as unknown[];
   if (camp.length) return true;
+  // Окно считаем от захвата/отправки, а не от создания: ответ мог пролежать в очереди дольше 5 минут.
   const inb = check(
-    await sdb().from('inbox_messages').select('id').eq('owner_id', owner).eq('channel', 'whatsapp').eq('direction', 'out').eq('counterpart', phone).eq('body', body).gte('created_at', since).limit(1),
+    await sdb()
+      .from('inbox_messages')
+      .select('id')
+      .eq('owner_id', owner)
+      .eq('channel', 'whatsapp')
+      .eq('direction', 'out')
+      .eq('counterpart', phone)
+      .eq('body', body)
+      .in('status', ['sending', 'sent'])
+      .or(`claimed_at.gte.${since},sent_at.gte.${since}`)
+      .limit(1),
     'echo inbox',
   ) as unknown[];
   return inb.length > 0;
@@ -166,13 +178,17 @@ async function handleUpsert(acc: Account, data: unknown, res: InboundResult): Pr
       created_at: timestamp(raw),
     };
     if (key.fromMe) {
-      // Сообщение клиента с телефона. Наши же отправки (кампании, ответы из приложения) уже сохранены.
+      // Сообщение клиента с телефона. Храним только в уже существующей переписке (личные чаты клиента не сохраняем).
+      if (!(await threadExists(sdb(), acc.owner_id, 'whatsapp', phone))) continue;
+      // Наши же отправки (кампании, ответы из приложения) уже сохранены.
       if (await isOurEcho(acc.owner_id, phone, content.body, providerId)) continue;
       const link = await linkFor(acc.owner_id, phone);
       if (await insertInbox({ ...base, ...link, direction: 'out', status: 'sent', sent_at: base.created_at })) res.stored++;
       continue;
     }
     const link = await linkFor(acc.owner_id, phone);
+    // Храним только ответы на кампании: номер из рассылки клиента или уже существующая переписка.
+    if (!link.campaign_message_id && !(await threadExists(sdb(), acc.owner_id, 'whatsapp', phone))) continue;
     if (await insertInbox({ ...base, ...link, direction: 'in', status: 'received' })) res.stored++;
     // «Стоп» действует только от адресата, которому этот клиент реально писал.
     if (link.campaign_message_id && content.text && isStopMessage(content.text)) {
