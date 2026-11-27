@@ -94,6 +94,19 @@ describe("inbox schema RLS", () => {
     expect(foreignAcc.error).not.toBeNull();
   });
 
+  it("граница отправки: нужна переписка, стоп-лист блокирует", async () => {
+    const mk = (counterpart: string) => ({ owner_id: a.id, channel: "email", email_account_id: emailAcc, direction: "out", counterpart, body: "Ответ" });
+    const none = await withRetry("none", async () => a.client.from("inbox_messages").insert(mk("nobody@example.com")));
+    expect(none.error).not.toBeNull();
+    const ok = await withRetry("okThread", async () => a.client.from("inbox_messages").insert(mk("Y@Example.com")).select("counterpart, status").single());
+    expect(ok.error).toBeNull();
+    expect(ok.data?.counterpart).toBe("y@example.com");
+    const st = await adminClient().from("stop_list").insert({ owner_id: a.id, value: "y@example.com", kind: "email", reason: "тест" });
+    expect(st.error).toBeNull();
+    const stopped = await withRetry("stopped", async () => a.client.from("inbox_messages").insert(mk("y@example.com")));
+    expect(stopped.error).not.toBeNull();
+  });
+
   it("read_at можно менять, body нельзя", async () => {
     const body = await withRetry("body", async () =>
       a.client.from("inbox_messages").update({ body: "Хак" }).eq("id", inA).select("id"),
