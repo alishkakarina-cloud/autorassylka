@@ -28,7 +28,7 @@ const ITEMS = [
   { href: "/app/stats", label: "Статистика", icon: BarChart3 },
 ];
 
-export function CabinetNav({ name, tariff }: { name: string; tariff: string }) {
+export function CabinetNav({ name, tariff, unread = 0 }: { name: string; tariff: string; unread?: number }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const menuBtn = useRef<HTMLButtonElement>(null);
@@ -67,6 +67,17 @@ export function CabinetNav({ name, tariff }: { name: string; tariff: string }) {
           >
             <Icon className="size-4 shrink-0" aria-hidden="true" />
             {label}
+            {href === "/app/inbox" && unread > 0 && (
+              <span
+                className={cn(
+                  "ml-auto min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold leading-none",
+                  active ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground",
+                )}
+              >
+                <span aria-hidden="true">{unread > 99 ? "99+" : unread}</span>
+                <span className="sr-only">, непрочитанных переписок: {unread}</span>
+              </span>
+            )}
           </Link>
         );
       })}
