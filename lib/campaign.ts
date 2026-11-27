@@ -90,21 +90,98 @@ export function describeDays(days: number[]): string {
 
 // ===== Предупреждения на карточке =====
 
-type WaAcc = { phone: string | null; status: string; paused_until: string | null };
-type EmailAcc = { from_email: string; status: string; paused_until: string | null };
+/** Календарный день счётчиков по Бишкеку (как usageDay в воркере). */
+export function usageDay(now: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bishkek" }).format(now);
+}
+
+function bishkekDayMs(d: Date): number {
+  const [y, m, dd] = usageDay(d).split("-").map(Number);
+  return Date.UTC(y, m - 1, dd);
+}
+
+/** Прогрев номера (копия scraper/src/send/limits.ts): 2 дня на ступень 10 → 20 → 35 → daily_limit. */
+export function warmupLimit(warmupStartedAt: Date, dailyLimit: number, now: Date): number {
+  const day = Math.max(1, Math.round((bishkekDayMs(now) - bishkekDayMs(warmupStartedAt)) / 86_400_000) + 1);
+  const stage = day <= 2 ? 10 : day <= 4 ? 20 : day <= 6 ? 35 : dailyLimit;
+  return Math.min(stage, dailyLimit);
+}
+
+type WaAcc = {
+  phone: string | null;
+  status: string;
+  paused_until: string | null;
+  daily_limit?: number;
+  warmup_started_at?: string | null;
+  connected_at?: string | null;
+  created_at?: string | null;
+  /** Сколько отправлено с номера сегодня (usage_daily). */
+  sent_today?: number;
+};
+type EmailAcc = {
+  from_email?: string;
+  status: string;
+  paused_until: string | null;
+  daily_limit?: number;
+  sent_today?: number;
+};
+type Usage = { tariffLimit: number; sentToday: number };
+
+const isPausedAt = (s: string | null, now: Date) => !!s && new Date(s).getTime() > now.getTime();
+
+/** Лимит номера на сегодня (с учётом прогрева); null — данных для расчёта нет. */
+function waDayLimit(w: WaAcc, now: Date): number | null {
+  if (w.daily_limit == null) return null;
+  const start = w.warmup_started_at ?? w.connected_at ?? w.created_at;
+  return start ? warmupLimit(new Date(start), w.daily_limit, now) : w.daily_limit;
+}
+
+/** Сколько ещё можно отправить сегодня: меньшее из остатка тарифа и суммы остатков рабочих номеров/ящиков. */
+export function remainingToday(a: {
+  campaign: { channel: string };
+  waAccounts: WaAcc[];
+  emailAccounts: EmailAcc[];
+  usage?: Usage;
+  now: Date;
+}): number | null {
+  const { campaign: c, waAccounts, emailAccounts, usage, now } = a;
+  if (!usage) return null;
+  let sum = 0;
+  let any = false;
+  if (c.channel === "whatsapp" || c.channel === "both") {
+    for (const w of waAccounts) {
+      const lim = waDayLimit(w, now);
+      if (w.status !== "connected" || isPausedAt(w.paused_until, now) || lim == null || w.sent_today == null) continue;
+      any = true;
+      sum += Math.max(0, lim - w.sent_today);
+    }
+  }
+  if (c.channel === "email" || c.channel === "both") {
+    for (const e of emailAccounts) {
+      if (e.status !== "ok" || isPausedAt(e.paused_until, now) || e.daily_limit == null || e.sent_today == null) continue;
+      any = true;
+      sum += Math.max(0, e.daily_limit - e.sent_today);
+    }
+  }
+  if (!any) return null;
+  return Math.min(Math.max(0, usage.tariffLimit - usage.sentToday), sum);
+}
 
 export function campaignWarnings(a: {
   campaign: { channel: string; status: string } & SendWindow;
   waAccounts: WaAcc[];
-  emailAccounts: Array<Partial<EmailAcc> & { status: string; paused_until: string | null }>;
+  emailAccounts: EmailAcc[];
+  usage?: Usage;
   now: Date;
 }): string[] {
-  const { campaign: c, waAccounts, emailAccounts, now } = a;
+  const { campaign: c, waAccounts, emailAccounts, usage, now } = a;
   if (!["scheduled", "running", "paused"].includes(c.status)) return [];
   const out: string[] = [];
   const usesWa = c.channel === "whatsapp" || c.channel === "both";
   const usesEmail = c.channel === "email" || c.channel === "both";
-  const isPaused = (s: string | null) => !!s && new Date(s).getTime() > now.getTime();
+  const isPaused = (s: string | null) => isPausedAt(s, now);
+
+  if (usage && usage.sentToday >= usage.tariffLimit) out.push("Дневной лимит тарифа исчерпан — продолжим завтра");
 
   if (usesWa) {
     const working = waAccounts.filter((w) => w.status === "connected" && !isPaused(w.paused_until));
@@ -112,15 +189,28 @@ export function campaignWarnings(a: {
       if (w.status === "banned") out.push(`Номер ${w.phone ?? "без номера"} заблокирован WhatsApp`);
       else if (w.status === "connected" && isPaused(w.paused_until)) {
         out.push(`Номер ${w.phone ?? "без номера"} на паузе после ошибок`);
+      } else if (w.status === "connected" && w.sent_today != null) {
+        const lim = waDayLimit(w, now);
+        if (lim != null && w.sent_today >= lim) {
+          const warm = w.daily_limit != null && lim < w.daily_limit;
+          out.push(`Лимит номера ${w.phone ?? "без номера"} на сегодня исчерпан (${warm ? "прогрев: " : ""}${lim} в день)`);
+        }
       }
     }
     if (!waAccounts.some((w) => w.status === "connected")) out.push("Нет подключённых номеров — рассылка ждёт");
-    else if (working.length === 0 && out.length === 0) out.push("Все номера на паузе — рассылка ждёт");
+    else if (working.length === 0 && !out.some((w) => !w.startsWith("Дневной лимит тарифа"))) {
+      out.push("Все номера на паузе — рассылка ждёт");
+    }
   }
   if (usesEmail) {
     if (!emailAccounts.some((e) => e.status === "ok")) out.push("Нет рабочих почтовых ящиков — рассылка ждёт");
     else if (emailAccounts.filter((e) => e.status === "ok").every((e) => isPaused(e.paused_until))) {
       out.push("Все почтовые ящики на паузе — рассылка ждёт");
+    }
+    for (const e of emailAccounts) {
+      if (e.status === "ok" && !isPaused(e.paused_until) && e.sent_today != null && e.daily_limit != null && e.sent_today >= e.daily_limit) {
+        out.push(`Лимит ящика ${e.from_email ?? "без адреса"} на сегодня исчерпан (${e.daily_limit} в день)`);
+      }
     }
   }
   if (c.status !== "paused" && !inSendWindow(now, c)) {

@@ -57,6 +57,7 @@ const HOUR = 3600_000;
 /** Временных ошибок на одно сообщение до failed. */
 const MAX_ATTEMPTS = 3;
 const STOPPED = 'В стоп-листе';
+export const ACCESS_NOTE = 'Доступ закончился — рассылка приостановлена';
 
 /** Тот же расчёт, что lib/access.ts accessState. */
 export function accessState(p: Pick<ProfileRow, 'role' | 'is_blocked' | 'access_until'>, now: Date): 'ok' | 'blocked' | 'expired' {
@@ -219,7 +220,16 @@ async function sendForOwner(ctx: Ctx, owner: string, campaigns: CampaignRow[]): 
   ctx.now = ctx.deps.now();
   ctx.day = usageDay(ctx.now);
   const profile = await loadProfile(owner);
-  if (!profile || accessState(profile, ctx.now) !== 'ok') return;
+  if (!profile || accessState(profile, ctx.now) !== 'ok') {
+    // Доступ закончился/заблокирован: кампании остаются running, но клиент видит причину.
+    for (const c of campaigns.filter((x) => x.note !== ACCESS_NOTE)) {
+      check(await sdb().from('campaigns').update({ note: ACCESS_NOTE }).eq('id', c.id).eq('status', 'running'), 'access note');
+    }
+    return;
+  }
+  for (const c of campaigns.filter((x) => x.note === ACCESS_NOTE)) {
+    check(await sdb().from('campaigns').update({ note: null }).eq('id', c.id).eq('note', ACCESS_NOTE), 'clear note');
+  }
   await rpc<number>('skip_stopped_messages', { p_owner: owner });
 
   const open = campaigns.filter((c) => inSendWindow(ctx.now, c));
@@ -230,7 +240,7 @@ async function sendForOwner(ctx: Ctx, owner: string, campaigns: CampaignRow[]): 
   if (waIds.length) {
     for (const acc of await ownerWaAccounts(owner)) {
       if (!ready(acc, ctx.now)) continue;
-      const limit = warmupLimit(new Date(acc.connected_at ?? acc.created_at), acc.daily_limit, ctx.now);
+      const limit = warmupLimit(new Date(acc.warmup_started_at ?? acc.connected_at ?? acc.created_at), acc.daily_limit, ctx.now);
       const m = await claim(ctx, 'whatsapp', acc.id, owner, waIds, limit);
       if (!m || (await stoppedAfterClaim(ctx, 'wa', acc.id, m))) continue;
       if (!(await markAttempted(m.id))) continue;
@@ -297,6 +307,9 @@ export async function runSendTick(partial: Partial<SendDeps> = {}): Promise<Tick
 
   // 3. Зависшие sending (сбой воркера) → pending.
   await rpc<number>('release_stuck_messages', { p_owners: owners ?? null });
+
+  // 3b. Отменённые кампании: ожидающие сообщения не должны остаться pending.
+  await rpc<number>('skip_cancelled_messages', { p_owners: owners ?? null });
 
   // 4. Отправка по клиентам.
   const running = await runningCampaigns(owners);

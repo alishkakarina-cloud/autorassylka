@@ -7,6 +7,9 @@ import {
   tallyRecipients,
   candidateValues,
   campaignWarnings,
+  remainingToday,
+  warmupLimit,
+  usageDay,
   describeWindowOpening,
   applyRecipientFilters,
   type RecipientLead,
@@ -169,5 +172,81 @@ describe("applyRecipientFilters", () => {
       ["gte", "rating", 4],
       ["lte", "reviews_count", 50],
     ]);
+  });
+});
+
+describe("лимиты дня на карточке кампании", () => {
+  const now = at("2026-11-30T05:00:00Z"); // пн 11:00 Бишкек
+  const camp = { channel: "whatsapp", status: "running", ...c };
+  // прогрев начат давно → лимит = daily_limit
+  const wa = (over = {}) => ({
+    phone: "+996555000001",
+    status: "connected",
+    paused_until: null,
+    daily_limit: 50,
+    warmup_started_at: "2026-11-01T00:00:00Z",
+    sent_today: 0,
+    ...over,
+  });
+
+  it("warmupLimit и usageDay (Бишкек)", () => {
+    expect(warmupLimit(at("2026-11-30T00:00:00Z"), 50, now)).toBe(10);
+    expect(warmupLimit(at("2026-11-01T00:00:00Z"), 50, now)).toBe(50);
+    expect(usageDay(at("2026-11-30T20:00:00Z"))).toBe("2026-12-01");
+  });
+  it("тариф исчерпан", () => {
+    const w = campaignWarnings({
+      campaign: camp,
+      waAccounts: [wa()],
+      emailAccounts: [],
+      usage: { tariffLimit: 100, sentToday: 100 },
+      now,
+    });
+    expect(w).toEqual(["Дневной лимит тарифа исчерпан — продолжим завтра"]);
+  });
+  it("лимит номера в прогреве", () => {
+    const w = campaignWarnings({
+      campaign: camp,
+      waAccounts: [wa({ warmup_started_at: "2026-11-30T00:00:00Z", sent_today: 10 })],
+      emailAccounts: [],
+      usage: { tariffLimit: 100, sentToday: 10 },
+      now,
+    });
+    expect(w).toEqual(["Лимит номера +996555000001 на сегодня исчерпан (прогрев: 10 в день)"]);
+  });
+  it("лимит номера после прогрева — без слова «прогрев»", () => {
+    const w = campaignWarnings({
+      campaign: camp,
+      waAccounts: [wa({ sent_today: 50 })],
+      emailAccounts: [],
+      usage: { tariffLimit: 500, sentToday: 50 },
+      now,
+    });
+    expect(w).toEqual(["Лимит номера +996555000001 на сегодня исчерпан (50 в день)"]);
+  });
+  it("лимит ящика", () => {
+    const w = campaignWarnings({
+      campaign: { ...camp, channel: "email" },
+      waAccounts: [],
+      emailAccounts: [{ from_email: "a@x.kg", status: "ok", paused_until: null, daily_limit: 100, sent_today: 100 }],
+      usage: { tariffLimit: 500, sentToday: 100 },
+      now,
+    });
+    expect(w).toEqual(["Лимит ящика a@x.kg на сегодня исчерпан (100 в день)"]);
+  });
+  it("без данных о счётчиках лимитных предупреждений нет", () => {
+    expect(campaignWarnings({ campaign: camp, waAccounts: [wa()], emailAccounts: [], now })).toEqual([]);
+  });
+  it("remainingToday: минимум из остатка тарифа и суммы остатков готовых аккаунтов", () => {
+    const base = { campaign: { channel: "both" }, now };
+    const accs = {
+      waAccounts: [wa({ sent_today: 20 }), wa({ sent_today: 50, phone: "+2" }), wa({ paused_until: "2026-11-30T06:00:00Z", phone: "+3" })],
+      emailAccounts: [{ status: "ok", paused_until: null, daily_limit: 100, sent_today: 90 }],
+    };
+    // 30 + 0 + 10 = 40
+    expect(remainingToday({ ...base, ...accs, usage: { tariffLimit: 1000, sentToday: 0 } })).toBe(40);
+    expect(remainingToday({ ...base, ...accs, usage: { tariffLimit: 100, sentToday: 85 } })).toBe(15);
+    expect(remainingToday({ ...base, ...accs })).toBeNull();
+    expect(remainingToday({ ...base, waAccounts: [], emailAccounts: [], usage: { tariffLimit: 5, sentToday: 0 } })).toBeNull();
   });
 });

@@ -7,9 +7,9 @@ function bishkekDay(d: Date): number {
   return Date.UTC(y, m - 1, dd);
 }
 
-// Прогрев номера: день 1 — календарная дата подключения по Бишкеку.
-export function warmupLimit(connectedAt: Date, dailyLimit: number, now: Date): number {
-  const day = Math.max(1, Math.round((bishkekDay(now) - bishkekDay(connectedAt)) / DAY) + 1);
+// Прогрев номера: день 1 — календарная дата первого подключения (warmup_started_at) по Бишкеку.
+export function warmupLimit(warmupStartedAt: Date, dailyLimit: number, now: Date): number {
+  const day = Math.max(1, Math.round((bishkekDay(now) - bishkekDay(warmupStartedAt)) / DAY) + 1);
   const stage = day <= 2 ? 10 : day <= 4 ? 20 : day <= 6 ? 35 : dailyLimit;
   return Math.min(stage, dailyLimit);
 }

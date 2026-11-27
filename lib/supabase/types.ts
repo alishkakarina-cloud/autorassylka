@@ -682,6 +682,7 @@ export type Database = {
           qr_base64: string | null
           qr_updated_at: string | null
           status: string
+          warmup_started_at: string | null
         }
         Insert: {
           connect_started_at?: string
@@ -701,6 +702,7 @@ export type Database = {
           qr_base64?: string | null
           qr_updated_at?: string | null
           status?: string
+          warmup_started_at?: string | null
         }
         Update: {
           connect_started_at?: string
@@ -720,6 +722,7 @@ export type Database = {
           qr_base64?: string | null
           qr_updated_at?: string | null
           status?: string
+          warmup_started_at?: string | null
         }
         Relationships: [
           {

@@ -359,7 +359,15 @@ export async function pauseCampaign(id: string): Promise<ActionResult> {
 }
 
 export async function resumeCampaign(id: string): Promise<ActionResult> {
-  return transition(id, ["paused"], "running", "Продолжить можно только кампанию на паузе");
+  // Кампания, которую ещё не успели материализовать (пауза из-за ошибки шаблона и т.п.),
+  // возвращается в «Запланирована» — воркер подготовит сообщения сам.
+  const me = await requireAccess();
+  if (!idSchema.safeParse(id).success) return { ok: false, error: NOT_FOUND };
+  const row = await findOwn(await createServerClient(), id, me.id);
+  if (row === "error") return { ok: false, error: LOAD_FAILED };
+  if (!row) return { ok: false, error: NOT_FOUND };
+  const to = row.materialized_at ? "running" : "scheduled";
+  return transition(id, ["paused"], to, "Продолжить можно только кампанию на паузе", to === "scheduled" ? { note: null } : {});
 }
 
 export async function cancelCampaign(id: string): Promise<ActionResult> {

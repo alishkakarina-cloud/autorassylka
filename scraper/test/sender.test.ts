@@ -41,7 +41,17 @@ function clock(start: Date) {
 describe('unit: классификация ошибок и письмо', () => {
   it('Evolution: бан, отключение, прочее', () => {
     expect(classifyEvolutionError(403, '{"message":"account banned"}').kind).toBe('banned');
-    expect(classifyEvolutionError(401, 'Unauthorized').kind).toBe('disconnected');
+    // 401 = неверный API-ключ Evolution: временная ошибка, номер не отключаем
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const k = classifyEvolutionError(401, 'Unauthorized');
+    expect(k.kind).toBe('error');
+    expect(k.message).toBe('Evolution: неверный API-ключ');
+    expect(err).toHaveBeenCalledWith(expect.stringContaining('Evolution: неверный API-ключ'));
+    err.mockRestore();
+    expect(classifyEvolutionError(401, '{"message":"Connection Closed"}').kind).toBe('error');
+    expect(classifyEvolutionError(403, 'Forbidden').kind).not.toBe('banned');
+    expect(classifyEvolutionError(403, 'Forbidden').kind).toBe('error');
+    expect(classifyEvolutionError(403, '{"message":"Instance not connected"}').kind).toBe('disconnected');
     expect(classifyEvolutionError(400, '{"response":{"message":["Connection Closed"]}}').kind).toBe('disconnected');
     expect(classifyEvolutionError(500, 'boom').kind).toBe('error');
     // «not found» без упоминания инстанса — не отключение.
@@ -274,8 +284,28 @@ describe.skipIf(!hasEnv)('runSendTick (live)', () => {
     const wa = fakeWa();
     await runSendTick(tickDeps(owner, clock(MONDAY), wa));
     expect(wa.calls.length).toBe(0);
-    const { data: camp } = await f.admin.from('campaigns').select('status').eq('id', id).single();
+    const { data: camp } = await f.admin.from('campaigns').select('status, note').eq('id', id).single();
     expect(camp!.status).toBe('running');
+    expect(camp!.note).toBe('Доступ закончился — рассылка приостановлена');
+    // доступ продлён → отправка возобновляется, заметка снимается
+    await f.admin.from('profiles').update({ access_until: null }).eq('id', owner);
+    await runSendTick(tickDeps(owner, clock(MONDAY), wa));
+    const { data: camp2 } = await f.admin.from('campaigns').select('note').eq('id', id).single();
+    expect(camp2!.note).toBeNull();
+    expect(wa.calls.length).toBe(1);
+  });
+
+  it('отменённая кампания: ожидающие сообщения помечаются skipped на тике', async () => {
+    const owner = await f.client();
+    await f.leads(owner, [{ mobile: true }, { mobile: true }]);
+    await f.wa(owner);
+    const id = await f.campaign(owner);
+    await runSendTick(tickDeps(owner, clock(SATURDAY), fakeWa())); // вне окна: только материализация
+    await f.admin.from('campaigns').update({ status: 'cancelled' }).eq('id', id);
+    await runSendTick(tickDeps(owner, clock(MONDAY), fakeWa()));
+    const msgs = await f.messages(id);
+    expect(msgs.length).toBe(2);
+    expect(msgs.every((m) => m.status === 'skipped' && m.error === 'Кампания отменена')).toBe(true);
   });
 
   it('email: тема/текст и токен отписки передаются; ошибка получателя → failed; ошибка ящика → pending + ящик error', async () => {

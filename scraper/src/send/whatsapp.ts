@@ -26,7 +26,11 @@ const DISCONNECTED = /not connected|connection closed|logged out|disconnected|in
 export function classifyEvolutionError(status: number, body: string): { kind: SendFailKind; message: string } {
   const text = body.slice(0, 300);
   if (status === 403 && BAN.test(body)) return { kind: 'banned', message: `Номер заблокирован WhatsApp (${status})` };
-  if (status === 401 || status === 403) return { kind: 'disconnected', message: `Номер отключён (${status})` };
+  if (status === 401) {
+    // Неверный API-ключ Evolution — проблема настройки, а не номера: номера не трогаем, сообщение вернётся в очередь.
+    console.error('Evolution: неверный API-ключ (401) — проверьте EVOLUTION_API_KEY');
+    return { kind: 'error', message: 'Evolution: неверный API-ключ' };
+  }
   if (BAN.test(body) && /\b403\b/.test(body)) return { kind: 'banned', message: 'Номер заблокирован WhatsApp' };
   if (DISCONNECTED.test(body)) return { kind: 'disconnected', message: 'Номер отключён от WhatsApp' };
   if (status === 400 && /"exists"\s*:\s*false/.test(body)) return { kind: 'no_whatsapp', message: 'Нет WhatsApp' };

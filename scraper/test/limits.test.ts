@@ -33,3 +33,13 @@ describe('warmupLimit', () => {
     expect(warmupLimit(connected, 50, new Date('2026-11-19T00:00:00Z'))).toBe(10);
   });
 });
+
+describe('warmup не сбрасывается при переподключении', () => {
+  it('считается от warmup_started_at, а не от последнего подключения', () => {
+    const started = new Date('2026-11-10T08:00:00Z');
+    // переподключились 19 ноября, но прогрев начат 10-го → день 10 → полный лимит
+    expect(warmupLimit(started, 50, new Date('2026-11-19T09:00:00Z'))).toBe(50);
+    // если бы считали от переподключения (19-го), лимит был бы 10
+    expect(warmupLimit(new Date('2026-11-19T08:00:00Z'), 50, new Date('2026-11-19T09:00:00Z'))).toBe(10);
+  });
+});

@@ -37,10 +37,11 @@ export interface CampaignRow {
   status: string;
   started_at: string | null;
   materialized_at: string | null;
+  note: string | null;
 }
 
 export const CAMPAIGN_COLS =
-  'id, owner_id, name, channel, both_mode, search_ids, lead_filters, wa_template, email_subject, email_template, country, days, hour_from, hour_to, wa_delay_min, wa_delay_max, email_delay_min, email_delay_max, start_at, status, started_at, materialized_at';
+  'id, owner_id, name, channel, both_mode, search_ids, lead_filters, wa_template, email_subject, email_template, country, days, hour_from, hour_to, wa_delay_min, wa_delay_max, email_delay_min, email_delay_max, start_at, status, started_at, materialized_at, note';
 
 export interface MessageRow {
   id: string;
@@ -74,6 +75,7 @@ export interface WaAccountRow {
   status: string;
   daily_limit: number;
   connected_at: string | null;
+  warmup_started_at: string | null;
   created_at: string;
   next_send_at: string | null;
   paused_until: string | null;
@@ -148,7 +150,7 @@ export async function ownerWaAccounts(owner: string): Promise<WaAccountRow[]> {
   return check(
     await sdb()
       .from('wa_accounts')
-      .select('id, owner_id, instance_name, phone, status, daily_limit, connected_at, created_at, next_send_at, paused_until, consecutive_errors')
+      .select('id, owner_id, instance_name, phone, status, daily_limit, connected_at, warmup_started_at, created_at, next_send_at, paused_until, consecutive_errors')
       .eq('owner_id', owner)
       .eq('status', 'connected')
       .eq('delete_requested', false)

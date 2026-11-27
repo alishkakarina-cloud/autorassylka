@@ -34,11 +34,13 @@ export function CampaignStatus({
   row,
   counts,
   warnings,
+  remainingToday,
   searchNames,
 }: {
   row: CampaignRow;
   counts: Record<"pending" | "sent" | "failed" | "skipped", number>;
   warnings: string[];
+  remainingToday: number | null;
   searchNames: string[];
 }) {
   const router = useRouter();
@@ -81,6 +83,10 @@ export function CampaignStatus({
             </li>
           ))}
         </ul>
+      )}
+
+      {remainingToday !== null && (
+        <p className="text-sm text-muted-foreground">Сегодня можно отправить ещё {remainingToday}</p>
       )}
 
       <div>
