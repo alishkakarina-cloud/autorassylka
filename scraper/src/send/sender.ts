@@ -4,6 +4,7 @@ import { inSendWindow, nextDelaySeconds } from './schedule';
 import { warmupLimit } from './limits';
 import { sendWhatsApp as sendWhatsAppDefault, type SendResult } from './whatsapp';
 import { sendEmail as sendEmailDefault, verifyEmailAccount, type EmailSendResult, type OutgoingEmail, type SendEmailAccount } from './email';
+import { sendReplies } from './replies';
 import { materializeCampaign, STALE_MATERIALIZE_MS } from './materialize';
 import {
   campaignsToMaterialize,
@@ -297,6 +298,9 @@ export async function runSendTick(partial: Partial<SendDeps> = {}): Promise<Tick
   const owners = deps.onlyOwners;
   const now = deps.now();
   const ctx: Ctx = { deps, now, day: usageDay(now), stats: { sent: 0, failed: 0, skipped: 0, requeued: 0 }, campaigns: new Map() };
+
+  // 0. Ответы клиентов из кабинета (личные: без окна отправки и лимитов).
+  await sendReplies(deps, ctx.stats, ctx.day).catch((e) => console.error('[send-tick] replies', e instanceof Error ? e.message : e));
 
   // 1. Ящики, ждущие проверки.
   for (const id of await verifyingEmailIds(owners)) {

@@ -118,7 +118,11 @@ export interface OutgoingEmail {
   to: string;
   subject: string;
   body: string;
-  unsubscribeToken: string;
+  /** Нет токена — личный ответ: без футера и заголовков отписки. */
+  unsubscribeToken?: string;
+  /** Message-ID письма, на которое отвечаем. */
+  inReplyTo?: string;
+  references?: string[];
 }
 
 export interface SendEmailAccount extends SmtpAccount {
@@ -134,19 +138,30 @@ export function unsubscribeUrl(token: string, appUrl = process.env.PUBLIC_APP_UR
   return `${appUrl.replace(/\/+$/, '')}/u/${token}`;
 }
 
-/** Письмо с отпиской: ссылка в конце текста + заголовки List-Unsubscribe (one-click). */
+/** Письмо с отпиской: ссылка в конце текста + заголовки List-Unsubscribe (one-click). Ответ клиента (без токена) — без них. */
 export function buildMail(acc: SendEmailAccount, msg: OutgoingEmail, appUrl?: string): Record<string, unknown> {
-  const url = unsubscribeUrl(msg.unsubscribeToken, appUrl);
-  return {
+  const mail: Record<string, unknown> = {
     from: { name: acc.from_name, address: acc.from_email },
     to: msg.to,
     subject: msg.subject,
-    text: `${msg.body}\n\n—\nОтписаться: ${url}`,
-    headers: {
+    text: msg.body,
+  };
+  if (msg.unsubscribeToken) {
+    const url = unsubscribeUrl(msg.unsubscribeToken, appUrl);
+    mail.text = `${msg.body}
+
+—
+Отписаться: ${url}`;
+    mail.headers = {
       'List-Unsubscribe': `<${url}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-    },
-  };
+    };
+  }
+  if (msg.inReplyTo) {
+    mail.inReplyTo = msg.inReplyTo;
+    mail.references = [...(msg.references ?? []), msg.inReplyTo].filter((x, i, a) => a.indexOf(x) === i);
+  }
+  return mail;
 }
 
 /** Ящик настроен неверно (только явные сигналы): статус ящика error, сообщение — назад в очередь. */

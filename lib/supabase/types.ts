@@ -424,10 +424,13 @@ export type Database = {
       inbox_messages: {
         Row: {
           attachment_names: string[] | null
+          attempted_at: string | null
+          attempts: number
           body: string
           campaign_id: string | null
           campaign_message_id: string | null
           channel: string
+          claimed_at: string | null
           counterpart: string
           created_at: string
           direction: string
@@ -448,10 +451,13 @@ export type Database = {
         }
         Insert: {
           attachment_names?: string[] | null
+          attempted_at?: string | null
+          attempts?: number
           body: string
           campaign_id?: string | null
           campaign_message_id?: string | null
           channel: string
+          claimed_at?: string | null
           counterpart: string
           created_at?: string
           direction: string
@@ -472,10 +478,13 @@ export type Database = {
         }
         Update: {
           attachment_names?: string[] | null
+          attempted_at?: string | null
+          attempts?: number
           body?: string
           campaign_id?: string | null
           campaign_message_id?: string | null
           channel?: string
+          claimed_at?: string | null
           counterpart?: string
           created_at?: string
           direction?: string
@@ -1088,6 +1097,42 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      claim_queued_replies: {
+        Args: { p_limit?: number; p_now?: string; p_owners?: string[] }
+        Returns: {
+          attachment_names: string[] | null
+          attempted_at: string | null
+          attempts: number
+          body: string
+          campaign_id: string | null
+          campaign_message_id: string | null
+          channel: string
+          claimed_at: string | null
+          counterpart: string
+          created_at: string
+          direction: string
+          email_account_id: string | null
+          error: string | null
+          has_attachments: boolean
+          id: string
+          in_reply_to: string | null
+          kind: string
+          lead_id: string | null
+          owner_id: string
+          provider_id: string | null
+          read_at: string | null
+          sent_at: string | null
+          status: string
+          subject: string | null
+          wa_account_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "inbox_messages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       finish_done_campaigns: { Args: { p_owners?: string[] }; Returns: number }
       has_access: { Args: never; Returns: boolean }
       has_lead_for_business: { Args: { p_business: string }; Returns: boolean }
@@ -1106,6 +1151,7 @@ export type Database = {
         Returns: number
       }
       release_stuck_messages: { Args: { p_owners?: string[] }; Returns: number }
+      release_stuck_replies: { Args: { p_owners?: string[] }; Returns: number }
       skip_cancelled_messages: {
         Args: { p_owners?: string[] }
         Returns: number
