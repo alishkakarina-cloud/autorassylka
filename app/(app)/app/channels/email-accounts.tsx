@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createBrowserClient } from "@/lib/supabase/browser";
 import { EMAIL_ACCOUNT_COLUMNS, emailStatusLabel, type EmailAccount } from "@/lib/email-accounts";
-import { EMAIL_PRESETS, SMTP_PORTS } from "@/lib/validation/email-account";
+import { EMAIL_PRESETS, IMAP_PORTS, SMTP_PORTS } from "@/lib/validation/email-account";
 import { addEmailAccount, removeEmailAccount, retryEmailVerify } from "./email-actions";
 
 const POLL_MS = 4000;
@@ -86,6 +86,10 @@ export function EmailAccounts({
                   {r.smtp_host}:{r.smtp_port} · до {r.daily_limit} писем в день
                 </p>
                 {r.status === "error" && r.last_error && <p className="text-sm text-destructive">{r.last_error}</p>}
+                {r.imap_enabled && r.imap_status === "error" && r.imap_error && (
+                  <p className="text-sm text-destructive">Не удаётся читать входящие: {r.imap_error}</p>
+                )}
+                {!r.imap_enabled && <p className="text-sm text-muted-foreground">Входящие не читаются</p>}
               </div>
               <Badge variant={badgeVariant(r.status)}>{emailStatusLabel(r.status)}</Badge>
               <div className="flex gap-2">
@@ -140,6 +144,9 @@ function EmailForm({ onCreated }: { onCreated: () => Promise<void> }) {
   const [preset, setPreset] = useState<string>("gmail");
   const [host, setHost] = useState<string>(EMAIL_PRESETS[0].host);
   const [port, setPort] = useState<number>(EMAIL_PRESETS[0].port);
+  const [imapHost, setImapHost] = useState<string>(EMAIL_PRESETS[0].imapHost);
+  const [imapPort, setImapPort] = useState<number>(993);
+  const [imapEnabled, setImapEnabled] = useState(true);
   const [fromName, setFromName] = useState("");
   const [fromEmail, setFromEmail] = useState("");
   const [user, setUser] = useState("");
@@ -154,6 +161,7 @@ function EmailForm({ onCreated }: { onCreated: () => Promise<void> }) {
     if (p && p.id !== "other") {
       setHost(p.host);
       setPort(p.port);
+      setImapHost(p.imapHost);
     }
   }
 
@@ -168,6 +176,9 @@ function EmailForm({ onCreated }: { onCreated: () => Promise<void> }) {
         smtp_port: port,
         smtp_user: user || fromEmail,
         smtp_password: password,
+        imap_host: imapHost,
+        imap_port: imapPort,
+        imap_enabled: imapEnabled,
       });
       if (res.ok) await onCreated();
       else setError(res.error);
@@ -261,6 +272,43 @@ function EmailForm({ onCreated }: { onCreated: () => Promise<void> }) {
           maxLength={200}
           onChange={(e) => setPassword(e.target.value)}
         />
+      </div>
+      <div className="flex flex-col gap-2 rounded-md border p-3">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input type="checkbox" checked={imapEnabled} onChange={(e) => setImapEnabled(e.target.checked)} />
+          Читать входящие
+        </label>
+        <p className="text-xs text-muted-foreground">
+          Ответы клиентов появятся в разделе «Входящие». Логин и пароль те же. Письма не помечаются прочитанными.
+        </p>
+        {imapEnabled && (
+          <div className="grid grid-cols-[1fr_6rem] gap-2">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="em-imap-host">Сервер IMAP</Label>
+              <Input
+                id="em-imap-host"
+                value={imapHost}
+                placeholder="imap.example.com"
+                onChange={(e) => setImapHost(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="em-imap-port">Порт</Label>
+              <select
+                id="em-imap-port"
+                value={imapPort}
+                onChange={(e) => setImapPort(Number(e.target.value))}
+                className="h-9 rounded-md border bg-background px-2 text-sm"
+              >
+                {IMAP_PORTS.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
       </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">

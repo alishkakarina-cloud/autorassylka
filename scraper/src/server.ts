@@ -6,6 +6,7 @@ import { createInstagramClient } from './enrich/instagram';
 import { runSearch, type RunDeps } from './runner';
 import { loadSearch, failRunningSearches, loadEmailAccount } from './db';
 import { verifyEmailAccount } from './send/email';
+import { runImapTick, type ImapTickStats } from './inbox/imap';
 import { runSendTick, type SendDeps, type TickStats } from './send/sender';
 
 interface DgisBody {
@@ -32,8 +33,10 @@ const runningSearches = new Set<string>();
 const verifyingEmails = new Set<string>();
 /** Тик отправки идёт в этом процессе: повторный запрос → 409. */
 let tickRunning = false;
+/** Чтение входящих почты идёт в этом процессе: повторный запрос → 409. */
+let imapRunning = false;
 
-export function buildServer(opts: { runDeps?: RunDeps; sendDeps?: Partial<SendDeps>; sendTick?: () => Promise<TickStats> } = {}) {
+export function buildServer(opts: { runDeps?: RunDeps; sendDeps?: Partial<SendDeps>; sendTick?: () => Promise<TickStats>; imapTick?: () => Promise<ImapTickStats> } = {}) {
   const debugRoutes = process.env.DEBUG_ROUTES === '1';
   const app = Fastify({ logger: true });
   app.get('/health', async () => ({ ok: true }));
@@ -151,6 +154,16 @@ export function buildServer(opts: { runDeps?: RunDeps; sendDeps?: Partial<SendDe
       .then((s) => (s.sent || s.failed || s.skipped || s.requeued) && console.log('[send-tick]', JSON.stringify(s)))
       .catch((e) => console.error('runSendTick failed', e))
       .finally(() => (tickRunning = false));
+    return reply.code(202).send({ accepted: true });
+  });
+  // Чтение входящих по IMAP (n8n раз в 5 минут). Отвечаем сразу (202), работа в фоне.
+  app.post('/jobs/imap-tick', async (_req, reply) => {
+    if (imapRunning) return reply.code(409).send({ error: 'чтение входящих уже идёт' });
+    imapRunning = true;
+    (opts.imapTick ?? (() => runImapTick()))()
+      .then((s) => (s.fetched || s.stored) && console.log('[imap-tick]', JSON.stringify(s)))
+      .catch((e) => console.error('runImapTick failed', e))
+      .finally(() => (imapRunning = false));
     return reply.code(202).send({ accepted: true });
   });
   return app;

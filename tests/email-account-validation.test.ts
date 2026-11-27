@@ -33,4 +33,19 @@ describe('emailAccountSchema', () => {
     expect(EMAIL_PRESETS.find((p) => p.id === 'gmail')).toMatchObject({ host: 'smtp.gmail.com', port: 465 });
     expect(EMAIL_PRESETS.map((p) => p.label)).toEqual(['Gmail (пароль приложения)', 'Yandex', 'Mail.ru', 'Другая']);
   });
+  it('IMAP: по умолчанию выключено без хоста, с хостом — 993/secure/enabled', () => {
+    const a = emailAccountSchema.parse(ok);
+    expect(a).toMatchObject({ imap_host: null, imap_enabled: false, imap_port: 993 });
+    const b = emailAccountSchema.parse({ ...ok, imap_host: 'IMAP.Gmail.com' });
+    expect(b).toMatchObject({ imap_host: 'imap.gmail.com', imap_port: 993, imap_secure: true, imap_enabled: true });
+  });
+  it('IMAP: включено без сервера -> ошибка; выключено -> ок; плохой порт -> ошибка', () => {
+    expect(emailAccountSchema.safeParse({ ...ok, imap_host: '', imap_enabled: true }).success).toBe(false);
+    expect(emailAccountSchema.safeParse({ ...ok, imap_host: '', imap_enabled: false }).success).toBe(true);
+    expect(emailAccountSchema.safeParse({ ...ok, imap_host: 'imap.gmail.com', imap_port: 25 }).success).toBe(false);
+    expect(emailAccountSchema.parse({ ...ok, imap_host: 'imap.x.com', imap_port: 143 }).imap_secure).toBe(false);
+  });
+  it('IMAP-пресеты', () => {
+    expect(EMAIL_PRESETS.map((p) => p.imapHost)).toEqual(['imap.gmail.com', 'imap.yandex.ru', 'imap.mail.ru', '']);
+  });
 });

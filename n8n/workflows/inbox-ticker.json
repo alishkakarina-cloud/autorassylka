@@ -1,0 +1,59 @@
+{
+  "name": "inbox-ticker",
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "Asia/Bishkek"
+  },
+  "nodes": [
+    {
+      "id": "a1b2c3d4-0008-4000-8000-000000000001",
+      "name": "Каждые 5 минут",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0008-4000-8000-000000000002",
+      "name": "Тик входящих",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// inbox-ticker: раз в 5 минут будит воркер чтения входящей почты (IMAP).\n// Воркер: POST http://scraper:8090/jobs/imap-tick -> 202 (принял) или 409 (прошлое чтение ещё идёт) - оба нормально.\n// Какие ящики читать, статусы и ошибки решает сам воркер. Секретов здесь нет.\nconst SCRAPER = $env.SCRAPER_URL || 'http://scraper:8090';\nconst statusOf = (e) => (e?.httpCode ? Number(e.httpCode) : (e?.response?.status ?? e?.statusCode ?? 0));\nlet status = 0;\nlet note = '';\ntry {\n  const r = await this.helpers.httpRequest({\n    method: 'POST',\n    url: SCRAPER + '/jobs/imap-tick',\n    json: true,\n    timeout: 15000,\n    returnFullResponse: true,\n    ignoreHttpStatusErrors: true,\n  });\n  status = Number(r.statusCode);\n} catch (e) {\n  status = statusOf(e);\n  note = String(e?.message || e).slice(0, 200);\n}\nif (status !== 202 && status !== 409) {\n  console.log('inbox-ticker: неожиданный ответ воркера: ' + status + ' ' + note);\n}\nreturn [{ json: { status, ok: status === 202 || status === 409, note } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Каждые 5 минут": {
+      "main": [
+        [
+          {
+            "node": "Тик входящих",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

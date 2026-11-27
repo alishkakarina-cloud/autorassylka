@@ -34,6 +34,10 @@ export async function addEmailAccount(input: EmailAccountInput): Promise<EmailAc
       smtp_secure: v.smtp_secure,
       smtp_user: v.smtp_user,
       smtp_password_enc: encryptSecret(v.smtp_password, key),
+      imap_host: v.imap_host,
+      imap_port: v.imap_port,
+      imap_secure: v.imap_secure,
+      imap_enabled: v.imap_enabled,
     })
     .select("id")
     .single();
