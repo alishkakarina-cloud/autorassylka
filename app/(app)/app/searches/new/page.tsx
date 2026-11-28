@@ -15,9 +15,9 @@ export default function Page() {
   return (
     <main className="mx-auto max-w-2xl p-4 sm:p-8">
       <Link href="/app/searches" className="text-sm text-muted-foreground hover:underline">
-        ← Все поиски
+        ← Мои поиски
       </Link>
-      <h1 className="mt-2 mb-6 text-2xl font-semibold">Новый поиск</h1>
+      <h1 className="mt-2 mb-6 text-2xl font-semibold">Найти клиентов</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <Form />
       </Suspense>

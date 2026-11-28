@@ -26,11 +26,11 @@ const TRI_FIELDS = [
   ["hasPhone", "Телефон"],
   ["hasEmail", "Email"],
   ["hasInstagram", "Instagram"],
-  ["hasWhatsapp", "WhatsApp"],
 ] as const;
+const COUNTS = ["20", "50", "100"] as const;
 
 const selectCls =
-  "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "h-11 md:h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function RatingSelect({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   return (
@@ -50,7 +50,7 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
   const [pending, startTransition] = useTransition();
   const [niche, setNiche] = useState("");
   const [country, setCountry] = useState("KG");
-  const [city, setCity] = useState("");
+  const [city, setCity] = useState("Бишкек");
   const [google, setGoogle] = useState(true);
   const [twogis, setTwogis] = useState(true);
   const [instagram, setInstagram] = useState(false);
@@ -58,7 +58,8 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
   const [ratingMax, setRatingMax] = useState("");
   const [reviewsMin, setReviewsMin] = useState("");
   const [tri, setTri] = useState<Record<string, Tri>>({});
-  const [maxLeads, setMaxLeads] = useState("100");
+  const [maxLeads, setMaxLeads] = useState("50");
+  const [onlyWa, setOnlyWa] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const twogisOk = TWOGIS_COUNTRIES.includes(country);
@@ -76,6 +77,7 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
       const b = triToBool(tri[k] ?? "any");
       if (b !== undefined) filters[k] = b;
     }
+    if (onlyWa) filters.hasWhatsapp = true;
     startTransition(async () => {
       const res = await createSearch({ niche, country, city, sources, filters, max_leads: Number(maxLeads) });
       if (!res.ok) {
@@ -83,15 +85,19 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
         toast.error(res.error);
         return;
       }
-      toast.success("Поиск создан");
+      toast.success("Поиск запущен");
       router.push(`/app/searches/${res.id}`);
     });
   }
 
+  const fieldCls = "text-base font-semibold";
+
   return (
-    <form onSubmit={submit} className="space-y-6">
+    <form onSubmit={submit} className="space-y-7">
       <div className="space-y-2">
-        <Label htmlFor="niche">Ниша</Label>
+        <Label htmlFor="niche" className={fieldCls}>
+          Кого ищем?
+        </Label>
         <Input
           id="niche"
           value={niche}
@@ -100,6 +106,7 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
           required
           minLength={2}
           maxLength={100}
+          className="text-base"
         />
         <div className="flex flex-wrap gap-2">
           {NICHES.map((n) => (
@@ -107,7 +114,11 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
               key={n}
               type="button"
               onClick={() => setNiche(n)}
-              className="rounded-full border px-3 py-1 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2"
+              aria-pressed={niche === n}
+              className={
+                "min-h-11 rounded-full border px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 " +
+                (niche === n ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")
+              }
             >
               {n}
             </button>
@@ -115,127 +126,162 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="country">Страна</Label>
-          <select id="country" className={selectCls} value={country} onChange={(e) => setCountry(e.target.value)}>
-            {COUNTRIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="city">Город</Label>
-          <Input
-            id="city"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            placeholder="например, Бишкек"
-            required
-            maxLength={100}
-          />
-        </div>
+      <div className="space-y-2">
+        <Label htmlFor="city" className={fieldCls}>
+          Город
+        </Label>
+        <Input
+          id="city"
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          placeholder="например, Бишкек"
+          required
+          maxLength={100}
+          className="text-base"
+        />
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="mb-1 text-sm font-medium">Источники</legend>
-        <label className="flex min-h-6 items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4" checked={google} onChange={(e) => setGoogle(e.target.checked)} />
-          Google Карты
-        </label>
-        <label className="flex min-h-6 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4"
-            checked={useTwogis}
-            disabled={!twogisOk}
-            onChange={(e) => setTwogis(e.target.checked)}
-          />
-          2ГИС
-          {!twogisOk && <span className="text-muted-foreground">2ГИС — только Кыргызстан и Казахстан</span>}
-        </label>
-        <label className="flex min-h-6 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4"
-            checked={INSTAGRAM_ENABLED && instagram}
-            disabled={!INSTAGRAM_ENABLED}
-            onChange={(e) => setInstagram(e.target.checked)}
-          />
-          дополнить данными из Instagram
-          {!INSTAGRAM_ENABLED && <span className="text-muted-foreground">Скоро: подключается администратором</span>}
-        </label>
-      </fieldset>
-
-      <fieldset className="space-y-3">
-        <legend className="mb-1 text-sm font-medium">Фильтры</legend>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="space-y-2">
-            <Label htmlFor="rmin">Рейтинг от</Label>
-            <RatingSelect id="rmin" value={ratingMin} onChange={setRatingMin} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="rmax">Рейтинг до</Label>
-            <RatingSelect id="rmax" value={ratingMax} onChange={setRatingMax} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="rev">Отзывов от</Label>
-            <Input
-              id="rev"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={100000}
-              value={reviewsMin}
-              onChange={(e) => setReviewsMin(e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {TRI_FIELDS.map(([k, label]) => (
-            <div key={k} className="space-y-2">
-              <Label htmlFor={k}>{label}</Label>
-              <select
-                id={k}
-                className={selectCls}
-                value={tri[k] ?? "any"}
-                onChange={(e) => setTri((t) => ({ ...t, [k]: e.target.value as Tri }))}
-              >
-                <option value="any">Неважно</option>
-                <option value="yes">Есть</option>
-                <option value="no">Нет</option>
-              </select>
-            </div>
+        <legend className={fieldCls + " mb-1"}>Сколько компаний?</legend>
+        <div className="grid grid-cols-3 gap-2" role="group">
+          {COUNTS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setMaxLeads(c)}
+              aria-pressed={maxLeads === c}
+              className={
+                "min-h-12 rounded-md border text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2 " +
+                (maxLeads === c ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")
+              }
+            >
+              {c}
+            </button>
           ))}
         </div>
+        {quotaLeft !== null && (
+          <p className="text-sm text-muted-foreground">Осталось клиентов в этом месяце: {quotaLeft}</p>
+        )}
       </fieldset>
 
-      <div className="space-y-2">
-        <Label htmlFor="max">Сколько лидов собрать</Label>
-        <Input
-          id="max"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={200}
-          value={maxLeads}
-          onChange={(e) => setMaxLeads(e.target.value)}
-          required
-        />
-        {quotaLeft !== null && (
-          <p className="text-sm text-muted-foreground">Осталось лидов в этом месяце: {quotaLeft}</p>
-        )}
-      </div>
+      <label className="flex min-h-11 items-center gap-3 text-base">
+        <input type="checkbox" className="size-5" checked={onlyWa} onChange={(e) => setOnlyWa(e.target.checked)} />
+        <span>
+          Только с WhatsApp
+          <span className="block text-sm text-muted-foreground">Так сообщения дойдут. Рекомендуем оставить.</span>
+        </span>
+      </label>
+
+      <details className="rounded-lg border">
+        <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">Дополнительно</summary>
+        <div className="space-y-6 border-t p-4">
+          <div className="space-y-2">
+            <Label htmlFor="country">Страна</Label>
+            <select id="country" className={selectCls} value={country} onChange={(e) => setCountry(e.target.value)}>
+              {COUNTRIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="max">Своё число компаний (до 200)</Label>
+            <Input
+              id="max"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={200}
+              value={maxLeads}
+              onChange={(e) => setMaxLeads(e.target.value)}
+              required
+            />
+          </div>
+
+          <fieldset className="space-y-2">
+            <legend className="mb-1 text-sm font-medium">Где искать</legend>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" className="size-5" checked={google} onChange={(e) => setGoogle(e.target.checked)} />
+              Google Карты
+            </label>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-5"
+                checked={useTwogis}
+                disabled={!twogisOk}
+                onChange={(e) => setTwogis(e.target.checked)}
+              />
+              2ГИС
+              {!twogisOk && <span className="text-muted-foreground">— только Кыргызстан и Казахстан</span>}
+            </label>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-5"
+                checked={INSTAGRAM_ENABLED && instagram}
+                disabled={!INSTAGRAM_ENABLED}
+                onChange={(e) => setInstagram(e.target.checked)}
+              />
+              Дополнить данными из Instagram
+              {!INSTAGRAM_ENABLED && <span className="text-muted-foreground">— скоро</span>}
+            </label>
+          </fieldset>
+
+          <fieldset className="space-y-3">
+            <legend className="mb-1 text-sm font-medium">Отбор</legend>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-2">
+                <Label htmlFor="rmin">Рейтинг от</Label>
+                <RatingSelect id="rmin" value={ratingMin} onChange={setRatingMin} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="rmax">Рейтинг до</Label>
+                <RatingSelect id="rmax" value={ratingMax} onChange={setRatingMax} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="rev">Отзывов от</Label>
+                <Input
+                  id="rev"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={100000}
+                  value={reviewsMin}
+                  onChange={(e) => setReviewsMin(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {TRI_FIELDS.map(([k, label]) => (
+                <div key={k} className="space-y-2">
+                  <Label htmlFor={k}>{label}</Label>
+                  <select
+                    id={k}
+                    className={selectCls}
+                    value={tri[k] ?? "any"}
+                    onChange={(e) => setTri((t) => ({ ...t, [k]: e.target.value as Tri }))}
+                  >
+                    <option value="any">Неважно</option>
+                    <option value="yes">Есть</option>
+                    <option value="no">Нет</option>
+                  </select>
+                </div>
+              ))}
+            </div>
+          </fieldset>
+        </div>
+      </details>
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-      <Button type="submit" disabled={pending}>
-        {pending ? "Создаём…" : "Запустить поиск"}
+      <Button type="submit" size="lg" disabled={pending} className="w-full text-base sm:w-auto sm:min-w-48">
+        {pending ? "Запускаем…" : "Найти"}
       </Button>
     </form>
   );

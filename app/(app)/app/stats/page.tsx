@@ -20,7 +20,7 @@ async function Stats({ searchParams }: { searchParams: SP }) {
     supabase.rpc("account_stats", { p_owner: me.id }),
   ]);
   if (stats.error) throw new Error(`Не удалось загрузить статистику: ${stats.error.message}`);
-  if (created.error) throw new Error(`Не удалось загрузить кампании: ${created.error.message}`);
+  if (created.error) throw new Error(`Не удалось загрузить рассылки: ${created.error.message}`);
   if (accounts.error) throw new Error(`Не удалось загрузить номера и ящики: ${accounts.error.message}`);
 
   const shownAccounts = (accounts.data ?? []).filter((a) => EMAIL_ENABLED || a.kind === "wa");
@@ -54,7 +54,7 @@ async function Stats({ searchParams }: { searchParams: SP }) {
             </Button>
           ))}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">Период — это кампании, созданные за выбранное время.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Период — это рассылки, созданные за выбранное время.</p>
       </div>
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -67,11 +67,11 @@ async function Stats({ searchParams }: { searchParams: SP }) {
       </dl>
 
       <section>
-        <h2 className="mb-3 text-lg font-medium">Кампании</h2>
+        <h2 className="mb-3 text-lg font-medium">Рассылки</h2>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Кампания</TableHead>
+              <TableHead>Рассылка</TableHead>
               <TableHead>Статус</TableHead>
               <TableHead className="text-right">Отправлено</TableHead>
               <TableHead className="text-right">Доставлено</TableHead>
@@ -86,7 +86,7 @@ async function Stats({ searchParams }: { searchParams: SP }) {
             {rows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={9} className="text-center text-muted-foreground">
-                  За этот период кампаний нет
+                  За этот период рассылок нет
                 </TableCell>
               </TableRow>
             )}

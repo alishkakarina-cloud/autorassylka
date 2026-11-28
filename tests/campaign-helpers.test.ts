@@ -104,7 +104,7 @@ describe("campaignWarnings", () => {
   const okWa = { phone: "+996555000002", status: "connected", paused_until: null };
   it("нет подключённых номеров", () => {
     const w = campaignWarnings({ campaign: camp, waAccounts: [], emailAccounts: [], now });
-    expect(w).toContain("Нет подключённых номеров — рассылка ждёт");
+    expect(w).toContain("Не подключён WhatsApp — рассылка ждёт");
   });
   it("номер на паузе после ошибок", () => {
     const w = campaignWarnings({

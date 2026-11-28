@@ -21,7 +21,7 @@ export default function Page() {
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
       <Link href="/app/campaigns" className="text-sm text-muted-foreground hover:underline">
-        ← К кампаниям
+        ← К рассылкам
       </Link>
       <h1 className="mt-2 text-2xl font-semibold">Стоп-лист</h1>
       <p className="mb-6 mt-1 text-sm text-muted-foreground">

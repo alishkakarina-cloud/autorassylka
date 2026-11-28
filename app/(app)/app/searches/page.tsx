@@ -14,7 +14,7 @@ async function List() {
     .eq("owner_id", me.id)
     .order("created_at", { ascending: false })
     .limit(100);
-  if (error) throw new Error(`Не удалось загрузить поиски: ${error.message}`);
+  if (error) throw new Error(`Не удалось загрузить список: ${error.message}`);
   return <SearchesList ownerId={me.id} initialRows={data ?? []} />;
 }
 
@@ -22,9 +22,9 @@ export default function Page() {
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
       <div className="mb-6 flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Поиски</h1>
+        <h1 className="text-2xl font-semibold">Найти клиентов</h1>
         <Button asChild>
-          <Link href="/app/searches/new">Новый поиск</Link>
+          <Link href="/app/searches/new">Найти клиентов</Link>
         </Button>
       </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>

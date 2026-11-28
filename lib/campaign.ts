@@ -197,7 +197,7 @@ export function campaignWarnings(a: {
         }
       }
     }
-    if (!waAccounts.some((w) => w.status === "connected")) out.push("Нет подключённых номеров — рассылка ждёт");
+    if (!waAccounts.some((w) => w.status === "connected")) out.push("Не подключён WhatsApp — рассылка ждёт");
     else if (working.length === 0 && !out.some((w) => !w.startsWith("Дневной лимит тарифа"))) {
       out.push("Все номера на паузе — рассылка ждёт");
     }

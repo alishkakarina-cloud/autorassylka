@@ -39,8 +39,10 @@ async function EmailSection() {
 export default function ChannelsPage() {
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
-      <h1 className="text-2xl font-semibold">Каналы</h1>
-      <h2 className="mt-6 mb-4 text-lg font-medium">WhatsApp</h2>
+      <h1 className="text-2xl font-semibold">WhatsApp</h1>
+      <p className="mt-1 mb-6 text-sm text-muted-foreground">
+        Рассылка уходит с вашего номера WhatsApp. Подключение занимает минуту: отсканируйте QR-код телефоном, как в WhatsApp Web.
+      </p>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <WhatsAppSection />
       </Suspense>

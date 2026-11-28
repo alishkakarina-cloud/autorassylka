@@ -7,7 +7,7 @@ import {
   Home,
   Search,
   Users,
-  Radio,
+  MessageCircle,
   Send,
   Inbox,
   BarChart3,
@@ -20,12 +20,12 @@ import { logout } from "@/app/login/actions";
 
 const ITEMS = [
   { href: "/app", label: "Главная", icon: Home, exact: true },
-  { href: "/app/searches", label: "Поиски", icon: Search },
-  { href: "/app/leads", label: "Лиды", icon: Users },
-  { href: "/app/channels", label: "Каналы", icon: Radio },
-  { href: "/app/campaigns", label: "Кампании", icon: Send },
-  { href: "/app/inbox", label: "Входящие", icon: Inbox },
+  { href: "/app/searches", label: "Найти клиентов", icon: Search },
+  { href: "/app/leads", label: "Мои клиенты", icon: Users },
+  { href: "/app/campaigns", label: "Рассылки", icon: Send },
+  { href: "/app/inbox", label: "Ответы", icon: Inbox },
   { href: "/app/stats", label: "Статистика", icon: BarChart3 },
+  { href: "/app/channels", label: "WhatsApp", icon: MessageCircle },
 ];
 
 export function CabinetNav({ name, tariff, unread = 0 }: { name: string; tariff: string; unread?: number }) {

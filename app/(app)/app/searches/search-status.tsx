@@ -18,6 +18,7 @@ import {
   type SearchRow,
 } from "@/lib/search";
 import { cancelSearch, repeatSearch } from "./actions";
+import { EmptyState } from "../_components/empty-state";
 
 const POLL_MS = 5000;
 
@@ -83,9 +84,12 @@ export function SearchesList({ ownerId, initialRows }: { ownerId: string; initia
 
   if (rows.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        Поисков пока нет. Нажмите «Новый поиск», чтобы собрать первых лидов.
-      </p>
+      <EmptyState
+        title="Вы ещё никого не искали"
+        text="Напишите, кого ищете (например, «кофейня») и в каком городе. Мы соберём компании с телефонами."
+        href="/app/searches/new"
+        action="Найти клиентов"
+      />
     );
   }
   return (
@@ -105,7 +109,7 @@ export function SearchesList({ ownerId, initialRows }: { ownerId: string; initia
             <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span>{r.sources.map((s) => SOURCE_LABELS[s] ?? s).join(", ")}</span>
               <span>
-                Найдено {r.found_count} / добавлено {r.added_count}
+                Найдено {r.found_count}, добавлено {r.added_count}
               </span>
               <span>{fmtDate(r.created_at)}</span>
             </div>
@@ -223,6 +227,11 @@ export function SearchDetail({ initialRow }: { initialRow: SearchRow }) {
           <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
         </div>
       </div>
+      {active && (
+        <p className="rounded-md bg-muted/60 p-3 text-sm">
+          Обычно занимает 10–20 минут. Можно закрыть страницу — поиск идёт сам.
+        </p>
+      )}
       {r.note && <p className="text-sm text-muted-foreground">{r.note}</p>}
       {r.error && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
@@ -239,7 +248,7 @@ export function SearchDetail({ initialRow }: { initialRow: SearchRow }) {
           Повторить
         </Button>
         <Button asChild>
-          <Link href={`/app/leads?search=${r.id}`}>Открыть лидов этого поиска</Link>
+          <Link href={`/app/leads?search=${r.id}`}>Открыть найденных клиентов</Link>
         </Button>
       </div>
     </div>

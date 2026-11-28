@@ -190,12 +190,12 @@ export function ThreadView({
           <p className="mt-1 flex flex-wrap gap-x-3 text-xs">
             {thread?.lead_id && (
               <Link href="/app/leads" className="underline underline-offset-2">
-                Лиды{thread.lead_name ? `: ${thread.lead_name}` : ""}
+                Клиент{thread.lead_name ? `: ${thread.lead_name}` : ""}
               </Link>
             )}
             {thread?.campaign_id && (
               <Link href={`/app/campaigns/${thread.campaign_id}`} className="underline underline-offset-2">
-                Кампания
+                Рассылка
               </Link>
             )}
           </p>

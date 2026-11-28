@@ -24,9 +24,9 @@ export type PreviewResult =
   | { ok: true; variants: string[]; sample: { название: string; город: string; категория: string }; isExample: boolean }
   | { ok: false; error: string };
 
-const NOT_FOUND = "Кампания не найдена";
-const LOAD_FAILED = "Не удалось загрузить кампанию. Попробуйте ещё раз";
-const LEADS_LOAD_FAILED = "Не удалось загрузить лидов. Попробуйте ещё раз";
+const NOT_FOUND = "Рассылка не найдена";
+const LOAD_FAILED = "Не удалось загрузить рассылку. Попробуйте ещё раз";
+const LEADS_LOAD_FAILED = "Не удалось загрузить клиентов. Попробуйте ещё раз";
 const PAGE = 1000;
 const MAX_LEADS = 20000;
 const IN_CHUNK = 300;
@@ -79,8 +79,8 @@ export async function saveCampaign(input: unknown, id?: string): Promise<ActionR
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const supabase = await createServerClient();
   const own = await searchesAreOwn(supabase, me.id, parsed.data.search_ids);
-  if (own === "error") return { ok: false, error: "Не удалось проверить выбранные поиски. Попробуйте ещё раз" };
-  if (!own) return { ok: false, error: "Один из выбранных поисков не найден" };
+  if (own === "error") return { ok: false, error: "Не удалось проверить выбранные списки. Попробуйте ещё раз" };
+  if (!own) return { ok: false, error: "Один из выбранных списков не найден" };
   const row = toRow(parsed.data);
 
   if (id) {
@@ -93,9 +93,9 @@ export async function saveCampaign(input: unknown, id?: string): Promise<ActionR
       .select("id");
     if (error) {
       console.error("saveCampaign update failed", error.code, error.message);
-      return { ok: false, error: "Не удалось сохранить кампанию. Попробуйте ещё раз" };
+      return { ok: false, error: "Не удалось сохранить рассылку. Попробуйте ещё раз" };
     }
-    if (!data?.length) return { ok: false, error: "Кампания не найдена или уже запущена — править можно только черновик" };
+    if (!data?.length) return { ok: false, error: "Рассылка не найдена или уже запущена — править можно только черновик" };
     revalidatePath("/app/campaigns");
     return { ok: true, id };
   }
@@ -107,7 +107,7 @@ export async function saveCampaign(input: unknown, id?: string): Promise<ActionR
     .single();
   if (error || !data) {
     console.error("saveCampaign insert failed", error?.code, error?.message);
-    return { ok: false, error: "Не удалось сохранить кампанию. Попробуйте ещё раз" };
+    return { ok: false, error: "Не удалось сохранить рассылку. Попробуйте ещё раз" };
   }
   revalidatePath("/app/campaigns");
   return { ok: true, id: data.id };
@@ -139,7 +139,7 @@ async function loadLeads(supabase: Supabase, ownerId: string, r: RecipientsInput
       .range(from, to),
   );
   if (!rows) return { ok: false, error: LEADS_LOAD_FAILED };
-  if (rows.length > MAX_LEADS) return { ok: false, error: "Слишком много лидов — сузьте выбор поисками или фильтрами" };
+  if (rows.length > MAX_LEADS) return { ok: false, error: "Слишком много клиентов — выберите меньше списков" };
   let leads = rows;
   if ((r.lead_filters as { notContacted?: boolean }).notContacted) {
     const sent = await pageAll<{ lead_id: string }>((from, to) =>
@@ -260,14 +260,14 @@ export async function launchCampaign(id: string): Promise<ActionResult> {
   const row = await findOwn(supabase, id, me.id);
   if (row === "error") return { ok: false, error: LOAD_FAILED };
   if (!row) return { ok: false, error: NOT_FOUND };
-  if (row.status !== "draft") return { ok: false, error: "Эта кампания уже запущена" };
+  if (row.status !== "draft") return { ok: false, error: "Эта рассылка уже запущена" };
 
   const parsed = campaignSchema.safeParse(rowToInput(row));
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const c = parsed.data;
   const own = await searchesAreOwn(supabase, me.id, c.search_ids);
-  if (own === "error") return { ok: false, error: "Не удалось проверить выбранные поиски. Попробуйте ещё раз" };
-  if (!own) return { ok: false, error: "Один из выбранных поисков не найден" };
+  if (own === "error") return { ok: false, error: "Не удалось проверить выбранные списки. Попробуйте ещё раз" };
+  if (!own) return { ok: false, error: "Один из выбранных списков не найден" };
 
   if (c.channel === "whatsapp" || c.channel === "both") {
     const { data, error } = await supabase
@@ -293,7 +293,7 @@ export async function launchCampaign(id: string): Promise<ActionResult> {
   const counted = await countFor(me, { channel: c.channel, both_mode: c.both_mode, search_ids: c.search_ids, lead_filters: c.lead_filters });
   if (!counted.ok) return counted;
   if (counted.wa + counted.email === 0) {
-    return { ok: false, error: "Нет получателей по выбранным условиям. Измените фильтры или соберите лидов" };
+    return { ok: false, error: "Нет получателей по выбранным условиям. Выберите другие списки или найдите новых клиентов" };
   }
 
   // сначала переключаем статус (условно), воркер разворачивает сообщения уже из замороженной строки
@@ -307,9 +307,9 @@ export async function launchCampaign(id: string): Promise<ActionResult> {
     .select("id");
   if (error) {
     console.error("launchCampaign flip failed", error.code, error.message);
-    return { ok: false, error: "Не удалось запустить кампанию. Попробуйте ещё раз" };
+    return { ok: false, error: "Не удалось запустить рассылку. Попробуйте ещё раз" };
   }
-  if (!flipped?.length) return { ok: false, error: "Эта кампания уже запущена" };
+  if (!flipped?.length) return { ok: false, error: "Эта рассылка уже запущена" };
   revalidatePath("/app/campaigns");
   return { ok: true, id };
 }
@@ -343,7 +343,7 @@ async function transition(
   if (to === "cancelled") {
     const { error: e2 } = await admin
       .from("campaign_messages")
-      .update({ status: "skipped", error: "Кампания отменена" })
+      .update({ status: "skipped", error: "Рассылка остановлена" })
       .eq("campaign_id", id)
       .eq("owner_id", me.id)
       .eq("status", "pending");
@@ -355,7 +355,7 @@ async function transition(
 }
 
 export async function pauseCampaign(id: string): Promise<ActionResult> {
-  return transition(id, ["running"], "paused", "Поставить на паузу можно только идущую кампанию");
+  return transition(id, ["running"], "paused", "Поставить на паузу можно только идущую рассылку");
 }
 
 export async function resumeCampaign(id: string): Promise<ActionResult> {
@@ -367,7 +367,7 @@ export async function resumeCampaign(id: string): Promise<ActionResult> {
   if (row === "error") return { ok: false, error: LOAD_FAILED };
   if (!row) return { ok: false, error: NOT_FOUND };
   const to = row.materialized_at ? "running" : "scheduled";
-  return transition(id, ["paused"], to, "Продолжить можно только кампанию на паузе", to === "scheduled" ? { note: null } : {});
+  return transition(id, ["paused"], to, "Продолжить можно только рассылку на паузе", to === "scheduled" ? { note: null } : {});
 }
 
 export async function cancelCampaign(id: string): Promise<ActionResult> {
@@ -375,7 +375,7 @@ export async function cancelCampaign(id: string): Promise<ActionResult> {
     id,
     ["scheduled", "running", "paused"],
     "cancelled",
-    "Отменить можно только запланированную, идущую или приостановленную кампанию",
+    "Отменить можно только запланированную, идущую или приостановленную рассылку",
     { finished_at: new Date().toISOString() },
   );
 }

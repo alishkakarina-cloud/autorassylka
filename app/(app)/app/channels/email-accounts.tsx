@@ -282,7 +282,7 @@ function EmailForm({ onCreated }: { onCreated: () => Promise<void> }) {
           Читать входящие
         </label>
         <p className="text-xs text-muted-foreground">
-          Ответы клиентов появятся в разделе «Входящие». Логин и пароль те же. Письма не помечаются прочитанными.
+          Ответы клиентов появятся в разделе «Ответы». Логин и пароль те же. Письма не помечаются прочитанными.
         </p>
         {imapEnabled && (
           <div className="grid grid-cols-[1fr_6rem] gap-2">

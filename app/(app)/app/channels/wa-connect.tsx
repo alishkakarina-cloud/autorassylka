@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { createBrowserClient } from "@/lib/supabase/browser";
 import { qrImageSrc, waConnectHint, waSlotsLeft, waStatusLabel, type WaAccount } from "@/lib/wa";
+import { EmptyState } from "../_components/empty-state";
 import { removeWaAccount, requestWaConnect, retryWaConnect } from "./actions";
 
 const LIST_POLL_MS = 5000;
@@ -107,7 +108,10 @@ export function WaConnect({
   return (
     <div className="flex flex-col gap-4">
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Пока нет подключённых номеров.</p>
+        <EmptyState
+          title="WhatsApp не подключён"
+          text="Нажмите «Подключить WhatsApp» и отсканируйте QR-код телефоном: WhatsApp → Связанные устройства → Привязать устройство."
+        />
       ) : (
         <ul className="divide-y rounded-lg border">
           {rows.map((r) => (
@@ -146,7 +150,7 @@ export function WaConnect({
 
       <div className="flex flex-col items-start gap-1">
         <Button onClick={openNew} disabled={slots <= 0}>
-          Подключить номер
+          Подключить WhatsApp
         </Button>
         {slots <= 0 && (
           <p className="text-sm text-muted-foreground">Лимит номеров по тарифу: {maxAccounts}</p>

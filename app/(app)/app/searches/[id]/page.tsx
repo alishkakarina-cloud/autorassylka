@@ -21,9 +21,9 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
       <Link href="/app/searches" className="text-sm text-muted-foreground hover:underline">
-        ← Все поиски
+        ← Мои поиски
       </Link>
-      <h1 className="mt-2 mb-6 text-2xl font-semibold">Поиск</h1>
+      <h1 className="mt-2 mb-6 text-2xl font-semibold">Поиск клиентов</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <Detail params={params} />
       </Suspense>

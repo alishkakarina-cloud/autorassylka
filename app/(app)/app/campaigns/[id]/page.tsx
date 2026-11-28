@@ -2,10 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireAccess } from "@/lib/access";
+import { campaignHeadline } from "@/lib/campaign-text";
 import { campaignWarnings, remainingToday, usageDay } from "@/lib/campaign";
 import { createServerClient } from "@/lib/supabase/server";
 import { idSchema } from "@/lib/validation/search";
-import { CampaignForm } from "../campaign-form";
+import { CampaignWizard } from "../campaign-wizard";
+import { loadWizardData } from "../wizard-data";
 import { CampaignStatus } from "./campaign-status";
 
 const STATUSES = ["pending", "sent", "failed", "skipped"] as const;
@@ -21,17 +23,12 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
     .eq("id", id)
     .eq("owner_id", me.id)
     .maybeSingle();
-  if (error) throw new Error(`Не удалось загрузить кампанию: ${error.message}`);
+  if (error) throw new Error(`Не удалось загрузить рассылку: ${error.message}`);
   if (!row) notFound();
 
   if (row.status === "draft") {
-    const { data: searches } = await supabase
-      .from("searches")
-      .select("id, niche, city, status, added_count")
-      .eq("owner_id", me.id)
-      .order("created_at", { ascending: false })
-      .limit(100);
-    return <CampaignForm searches={searches ?? []} initial={row} />;
+    const { searches, numbers } = await loadWizardData(me.id);
+    return <CampaignWizard searches={searches} numbers={numbers} tariffCap={me.max_messages_day} initial={row} />;
   }
 
   const day = usageDay(new Date());
@@ -74,9 +71,18 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const remaining = ["scheduled", "running", "paused"].includes(row.status)
     ? remainingToday({ campaign: row, waAccounts, emailAccounts, usage: usageInfo, now })
     : null;
+  const headline = campaignHeadline({
+    status: row.status,
+    sent: Object.fromEntries(counts).sent ?? 0,
+    total: row.total,
+    replied: mine?.replied ?? 0,
+    window: row,
+    now,
+  });
   return (
     <CampaignStatus
       row={row}
+      headline={headline}
       counts={Object.fromEntries(counts) as Record<(typeof STATUSES)[number], number>}
       extra={
         mine
@@ -94,9 +100,9 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
       <Link href="/app/campaigns" className="text-sm text-muted-foreground hover:underline">
-        ← Все кампании
+        ← Все рассылки
       </Link>
-      <h1 className="mt-2 mb-6 text-2xl font-semibold">Кампания</h1>
+      <h1 className="mt-2 mb-6 text-2xl font-semibold">Рассылка</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <Detail params={params} />
       </Suspense>

@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requireAccess } from "@/lib/access";
 import { applyLeadFilters, PAGE_SIZE, parseLeadsQuery, sourcesLabel, type LeadsQuery, type MyLead } from "@/lib/leads";
 import { createServerClient } from "@/lib/supabase/server";
+import { EmptyState } from "../_components/empty-state";
 import { LeadsFilters } from "./leads-filters";
 
 type Raw = Record<string, string | string[] | undefined>;
@@ -96,12 +97,12 @@ async function LeadsView({ searchParams }: { searchParams: Promise<Raw> }) {
       supabase.from("my_leads").select("lead_id", { count: "exact", head: true }).eq("owner_id", me.id),
       query,
     );
-    if (head.error) throw new Error(`Не удалось загрузить лидов: ${head.error.message}`);
+    if (head.error) throw new Error(`Не удалось загрузить клиентов: ${head.error.message}`);
     current = Math.max(1, Math.ceil((head.count ?? 0) / PAGE_SIZE));
     res = await load(current);
   }
   const { data, count, error } = res;
-  if (error) throw new Error(`Не удалось загрузить лидов: ${error.message}`);
+  if (error) throw new Error(`Не удалось загрузить клиентов: ${error.message}`);
   const rows = data ?? [];
   const total = count ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -118,13 +119,12 @@ async function LeadsView({ searchParams }: { searchParams: Promise<Raw> }) {
       </div>
 
       {rows.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
-          Лидов пока нет. Они появятся здесь после{" "}
-          <Link href="/app/searches" className="underline">
-            завершённого поиска
-          </Link>
-          .
-        </p>
+        <EmptyState
+          title="Здесь пока пусто"
+          text="Клиенты появятся здесь, когда закончится поиск. Укажите, кого ищете и в каком городе, — остальное сделаем сами."
+          href="/app/searches/new"
+          action="Найти клиентов"
+        />
       ) : (
         <>
           <div className="hidden md:block">
@@ -217,7 +217,7 @@ async function LeadsView({ searchParams }: { searchParams: Promise<Raw> }) {
 export default function Page({ searchParams }: { searchParams: Promise<Raw> }) {
   return (
     <main className="mx-auto max-w-6xl p-4 sm:p-8">
-      <h1 className="mb-6 text-2xl font-semibold">Лиды</h1>
+      <h1 className="mb-6 text-2xl font-semibold">Мои клиенты</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <LeadsView searchParams={searchParams} />
       </Suspense>

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { requireAccess } from "@/lib/access";
 import { CHANNEL_LABELS, campaignStatusLabel } from "@/lib/campaign";
 import { createServerClient } from "@/lib/supabase/server";
+import { EmptyState } from "../_components/empty-state";
 
 const fmtDate = (s: string | null) =>
   s
@@ -26,13 +27,16 @@ async function List() {
     .eq("owner_id", me.id)
     .order("created_at", { ascending: false })
     .limit(50);
-  if (error) throw new Error(`Не удалось загрузить кампании: ${error.message}`);
+  if (error) throw new Error(`Не удалось загрузить рассылки: ${error.message}`);
   const rows = data ?? [];
   if (rows.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        Кампаний пока нет. Нажмите «Новая кампания», чтобы написать вашим лидам.
-      </p>
+      <EmptyState
+        title="Рассылок пока нет"
+        text="Рассылка — это сообщение в WhatsApp сразу многим вашим клиентам. Создайте первую за 4 простых шага."
+        href="/app/campaigns/new"
+        action="Создать рассылку"
+      />
     );
   }
   const sentById = new Map<string, number>();
@@ -79,14 +83,14 @@ async function List() {
 export default function Page() {
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Кампании</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Рассылки</h1>
         <div className="flex gap-2">
           <Button asChild variant="outline">
             <Link href="/app/campaigns/stop-list">Стоп-лист</Link>
           </Button>
           <Button asChild>
-            <Link href="/app/campaigns/new">Новая кампания</Link>
+            <Link href="/app/campaigns/new">Создать рассылку</Link>
           </Button>
         </div>
       </div>

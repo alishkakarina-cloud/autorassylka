@@ -74,7 +74,7 @@ export function InboxView({
         className={cn("w-full min-w-0 flex-col border-r md:flex md:w-80 md:shrink-0 lg:w-96", selected ? "hidden" : "flex")}
       >
         <div className="space-y-3 border-b p-4">
-          <h1 className="text-xl font-semibold">Входящие</h1>
+          <h1 className="text-xl font-semibold">Ответы</h1>
           <Input
             type="search"
             value={search}
@@ -103,7 +103,19 @@ export function InboxView({
         <ul className="min-h-0 flex-1 overflow-y-auto">
           {visible.length === 0 && (
             <li className="p-4 text-sm text-muted-foreground">
-              {threads.length === 0 ? "Переписок пока нет. Ответы на ваши рассылки появятся здесь." : "Ничего не найдено."}
+              {threads.length === 0 ? (
+                <>
+                  <p>Ответов пока нет. Когда клиенты ответят на вашу рассылку, вы увидите это здесь.</p>
+                  <Link
+                    href="/app/campaigns/new"
+                    className="mt-3 inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-medium text-primary-foreground"
+                  >
+                    Создать рассылку
+                  </Link>
+                </>
+              ) : (
+                "Ничего не найдено."
+              )}
             </li>
           )}
           {visible.map((t) => {

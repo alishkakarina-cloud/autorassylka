@@ -32,6 +32,7 @@ const COUNTERS = [
 
 export function CampaignStatus({
   row,
+  headline,
   counts,
   extra,
   warnings,
@@ -39,6 +40,7 @@ export function CampaignStatus({
   searchNames,
 }: {
   row: CampaignRow;
+  headline: string;
   counts: Record<"pending" | "sent" | "failed" | "skipped", number>;
   extra: { delivered: number; read: number; replied: number; unsubscribed: number } | null;
   warnings: string[];
@@ -77,6 +79,10 @@ export function CampaignStatus({
         </Badge>
       </div>
 
+      <p className="rounded-xl bg-muted/60 p-4 text-base font-medium" role="status">
+        {headline}
+      </p>
+
       {warnings.length > 0 && (
         <ul className="space-y-2" aria-label="Предупреждения">
           {warnings.map((w) => (
@@ -98,7 +104,7 @@ export function CampaignStatus({
         <div
           className="h-2 overflow-hidden rounded-full bg-muted"
           role="progressbar"
-          aria-label="Прогресс кампании"
+          aria-label="Прогресс рассылки"
           aria-valuemin={0}
           aria-valuemax={row.total}
           aria-valuenow={Math.min(done, row.total)}
@@ -138,12 +144,12 @@ export function CampaignStatus({
 
       <div className="flex flex-wrap gap-2">
         {row.status === "running" && (
-          <Button variant="outline" onClick={() => act(pauseCampaign, "Кампания на паузе")} disabled={pending}>
+          <Button variant="outline" onClick={() => act(pauseCampaign, "Рассылка на паузе")} disabled={pending}>
             Пауза
           </Button>
         )}
         {row.status === "paused" && (
-          <Button onClick={() => act(resumeCampaign, "Кампания продолжена")} disabled={pending}>
+          <Button onClick={() => act(resumeCampaign, "Рассылка продолжена")} disabled={pending}>
             Продолжить
           </Button>
         )}
@@ -151,13 +157,13 @@ export function CampaignStatus({
           <Button
             variant="outline"
             onClick={() => {
-              if (window.confirm("Отменить кампанию? Неотправленные сообщения будут пропущены.")) {
-                act(cancelCampaign, "Кампания отменена");
+              if (window.confirm("Остановить рассылку? Неотправленные сообщения будут пропущены.")) {
+                act(cancelCampaign, "Рассылка остановлена");
               }
             }}
             disabled={pending}
           >
-            Отменить
+            Остановить
           </Button>
         )}
       </div>
@@ -166,7 +172,7 @@ export function CampaignStatus({
         <dt className="text-muted-foreground">Канал</dt>
         <dd>{CHANNEL_LABELS[row.channel] ?? row.channel}</dd>
         <dt className="text-muted-foreground">Кому</dt>
-        <dd>{searchNames.length ? searchNames.join("; ") : "все ваши лиды"}</dd>
+        <dd>{searchNames.length ? searchNames.join("; ") : "все ваши клиенты"}</dd>
         <dt className="text-muted-foreground">Фильтры</dt>
         <dd>{filters.length ? filters.join("; ") : "без фильтров"}</dd>
         {row.wa_template && (

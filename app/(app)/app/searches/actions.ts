@@ -15,7 +15,7 @@ const LOAD_FAILED = "Не удалось загрузить поиск. Попр
 async function insertSearch(ownerId: string, input: SearchInput): Promise<SearchActionResult> {
   const supabase = await createServerClient();
   const { data: quota } = await supabase.rpc("lead_quota_left", { p_owner: ownerId });
-  if (quota === 0) return { ok: false, error: "Лимит лидов на этот месяц исчерпан" };
+  if (quota === 0) return { ok: false, error: "Лимит клиентов на этот месяц исчерпан" };
   // Клиентский ключ: RLS сама проверяет доступ и владельца
   const { data, error } = await supabase
     .from("searches")
