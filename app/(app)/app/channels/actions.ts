@@ -51,7 +51,8 @@ export async function retryWaConnect(id: string): Promise<WaActionResult> {
   if (!idSchema.safeParse(id).success) return { ok: false, error: NOT_FOUND };
   const { supabase, row } = await findOwn(id);
   if (!row || row.owner_id !== me.id || row.delete_requested) return { ok: false, error: NOT_FOUND };
-  if (!["failed", "disconnected"].includes(row.status)) {
+  const stuck = row.status === "pending" || row.status === "qr"; // сервер не отвечает / QR протух
+  if (!["failed", "disconnected"].includes(row.status) && !stuck) {
     return { ok: false, error: "Попробовать снова можно только для отключённого номера или после ошибки" };
   }
   if (row.status === "failed") {

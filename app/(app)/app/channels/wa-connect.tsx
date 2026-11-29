@@ -1,54 +1,57 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { createBrowserClient } from "@/lib/supabase/browser";
-import { qrImageSrc, waConnectHint, waSlotsLeft, waStatusLabel, type WaAccount } from "@/lib/wa";
-import { EmptyState } from "../_components/empty-state";
+import { qrImageSrc, waConnectView, waSlotsLeft, waStatusLabel, type WaAccount } from "@/lib/wa";
 import { removeWaAccount, requestWaConnect, retryWaConnect } from "./actions";
 
-const LIST_POLL_MS = 5000;
-const ROW_POLL_MS = 3000;
+const POLL_MS = 3000;
 
-function badgeVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
-  if (status === "connected") return "default";
-  if (status === "failed" || status === "banned") return "destructive";
-  if (status === "disconnected") return "secondary";
-  return "outline";
+const STEPS = [
+  "Откройте WhatsApp на телефоне",
+  "Нажмите ⋮ (Android) или Настройки (iPhone) → Связанные устройства → Привязать устройство",
+  "Наведите камеру на этот QR-код",
+];
+
+function Steps() {
+  return (
+    <div className="flex flex-col gap-4">
+      <ol className="flex flex-col gap-4">
+        {STEPS.map((text, i) => (
+          <li key={i} className="flex items-start gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-base font-semibold text-primary-foreground">
+              {i + 1}
+            </span>
+            <p className="pt-1 text-base leading-snug">{text}</p>
+          </li>
+        ))}
+      </ol>
+      <p className="text-sm text-muted-foreground">Лучше использовать отдельный номер, не основной.</p>
+    </div>
+  );
 }
 
 export function WaConnect({
   ownerId,
   initialRows,
   maxAccounts,
+  autoStart = false,
 }: {
   ownerId: string;
   initialRows: WaAccount[];
   maxAccounts: number;
+  autoStart?: boolean;
 }) {
   const supabase = useMemo(() => createBrowserClient(), []);
   const [rows, setRows] = useState<WaAccount[]>(initialRows);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [activeId, setActiveIdState] = useState<string | null>(null);
-  const activeRef = useRef<string | null>(null);
+  const [now, setNow] = useState(() => new Date());
   const [pending, startTransition] = useTransition();
-
-  const setActiveId = useCallback((id: string | null) => {
-    activeRef.current = id;
-    setActiveIdState(id);
-  }, []);
+  const started = useRef(false);
 
   const reload = useCallback(async () => {
     const { data } = await supabase
@@ -56,219 +59,206 @@ export function WaConnect({
       .select("*")
       .eq("owner_id", ownerId)
       .order("created_at", { ascending: true });
-    if (!data) return;
-    setRows(data);
-    // Подключился номер из открытого диалога — закрываем диалог сами
-    const done = data.find((r) => r.id === activeRef.current && r.status === "connected");
-    if (done) {
-      toast.success(done.phone ? `Номер +${done.phone} подключён` : "Номер подключён");
-      setDialogOpen(false);
-      setActiveId(null);
-    }
-  }, [supabase, ownerId, setActiveId]);
+    if (data) setRows(data);
+    setNow(new Date());
+  }, [supabase, ownerId]);
 
-  // Список обновляем, пока есть номера «в процессе» или открыт диалог
-  const busy = dialogOpen || rows.some((r) => r.delete_requested || r.status === "pending" || r.status === "creating" || r.status === "qr");
+  const busy = rows.some(
+    (r) => r.delete_requested || r.status === "pending" || r.status === "creating" || r.status === "qr",
+  );
   useEffect(() => {
     if (!busy) return;
-    const t = setInterval(reload, dialogOpen ? ROW_POLL_MS : LIST_POLL_MS);
+    const t = setInterval(() => void reload(), POLL_MS);
     return () => clearInterval(t);
-  }, [busy, dialogOpen, reload]);
+  }, [busy, reload]);
 
+  const view = waConnectView(rows, now);
+  const shown = rows.filter((r) => r.status === "connected" || (r.delete_requested && r.phone));
+  const hasConnected = rows.some((r) => r.status === "connected" && !r.delete_requested);
   const slots = waSlotsLeft(maxAccounts, rows);
-  const active = rows.find((r) => r.id === activeId) ?? null;
 
+  const start = useCallback(() => {
+    startTransition(async () => {
+      const res = await requestWaConnect("");
+      if (!res.ok) toast.error(res.error);
+      await reload();
+    });
+  }, [reload]);
 
-  function openNew() {
-    setActiveId(null);
-    setDialogOpen(true);
-  }
+  // /app/channels?connect=1 — запускаем подключение один раз, если ещё ничего нет
+  useEffect(() => {
+    if (!autoStart || started.current) return;
+    started.current = true;
+    if (waConnectView(initialRows, new Date()).kind === "none") start();
+  }, [autoStart, initialRows, start]);
 
   function retry(id: string) {
     startTransition(async () => {
       const res = await retryWaConnect(id);
-      if (!res.ok) return void toast.error(res.error);
-      setActiveId(id);
-      setDialogOpen(true);
+      if (!res.ok) toast.error(res.error);
       await reload();
     });
   }
 
   function remove(row: WaAccount) {
-    const name = row.phone ? `+${row.phone}` : row.label || "этот номер";
-    if (!window.confirm(`Удалить ${name}? Рассылки с него остановятся.`)) return;
+    const name = row.phone ? `+${row.phone}` : "этот номер";
+    if (!window.confirm(`Отключить ${name}? Рассылки с него остановятся.`)) return;
     startTransition(async () => {
       const res = await removeWaAccount(row.id);
       if (!res.ok) return void toast.error(res.error);
-      toast.success("Номер удаляется");
+      toast.success("Номер отключается");
       await reload();
     });
   }
 
+  const connecting = view.kind !== "connected" && view.kind !== "none";
+  const phone = view.row?.phone ? `+${view.row.phone}` : "";
+
   return (
     <div className="flex flex-col gap-4">
-      {rows.length === 0 ? (
-        <EmptyState
-          title="WhatsApp не подключён"
-          text="Нажмите «Подключить WhatsApp» и отсканируйте QR-код телефоном: WhatsApp → Связанные устройства → Привязать устройство."
-        />
-      ) : (
+      {hasConnected && (
+        <section
+          className="flex flex-col gap-3 rounded-xl border border-emerald-600/40 bg-emerald-600/10 p-5 sm:p-6"
+          aria-live="polite"
+        >
+          <p className="text-xl font-semibold text-emerald-700 dark:text-emerald-400">
+            ✅ WhatsApp подключён{view.kind === "connected" && phone ? `: ${phone}` : ""}
+          </p>
+          <Button asChild size="lg" className="h-12 w-full text-base sm:w-auto">
+            <Link href="/app/searches/new">Дальше: найти клиентов</Link>
+          </Button>
+        </section>
+      )}
+
+      {shown.length > 0 && (
         <ul className="divide-y rounded-lg border">
-          {rows.map((r) => (
+          {shown.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-3 p-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{r.phone ? `+${r.phone}` : r.label || "Новый номер"}</p>
-                {r.phone && r.label && <p className="truncate text-sm text-muted-foreground">{r.label}</p>}
-                {r.last_error && !r.delete_requested && (
-                  <p className="text-sm text-destructive">{r.last_error}</p>
-                )}
-              </div>
-              <Badge variant={r.delete_requested ? "secondary" : badgeVariant(r.status)}>
-                {r.delete_requested ? "Удаляется…" : waStatusLabel(r.status)}
+              <p className="min-w-0 flex-1 truncate font-medium">{r.phone ? `+${r.phone}` : "Номер"}</p>
+              <Badge variant={r.delete_requested ? "secondary" : "default"}>
+                {r.delete_requested ? "Отключается…" : waStatusLabel(r.status)}
               </Badge>
               {!r.delete_requested && (
-                <div className="flex gap-2">
-                  {(r.status === "pending" || r.status === "creating" || r.status === "qr") && (
-                    <Button size="sm" variant="outline" onClick={() => (setActiveId(r.id), setDialogOpen(true))}>
-                      Показать QR
-                    </Button>
-                  )}
-                  {(r.status === "failed" || r.status === "disconnected") && (
-                    <Button size="sm" variant="outline" disabled={pending} onClick={() => retry(r.id)}>
-                      Попробовать снова
-                    </Button>
-                  )}
-                  <Button size="sm" variant="ghost" disabled={pending} onClick={() => remove(r)}>
-                    Удалить
-                  </Button>
-                </div>
+                <Button size="sm" variant="ghost" disabled={pending} onClick={() => remove(r)}>
+                  Отключить
+                </Button>
               )}
             </li>
           ))}
         </ul>
       )}
 
-      <div className="flex flex-col items-start gap-1">
-        <Button onClick={openNew} disabled={slots <= 0}>
-          Подключить WhatsApp
-        </Button>
-        {slots <= 0 && (
-          <p className="text-sm text-muted-foreground">Лимит номеров по тарифу: {maxAccounts}</p>
-        )}
-      </div>
+      {view.kind === "none" && !hasConnected && (
+        <section className="flex flex-col items-center gap-4 rounded-xl border bg-card p-6 text-center sm:p-8">
+          <h2 className="text-2xl font-semibold">Подключите WhatsApp за 1 минуту</h2>
+          <p className="text-base text-muted-foreground">
+            Рассылка пойдёт с вашего номера. Нужен только телефон с WhatsApp.
+          </p>
+          <Button
+            size="lg"
+            className="h-14 w-full text-lg sm:w-auto sm:px-8"
+            disabled={pending || slots <= 0}
+            onClick={start}
+          >
+            {pending && <Loader2 className="size-5 animate-spin" aria-hidden="true" />}
+            Показать QR-код
+          </Button>
+          {slots <= 0 && <p className="text-sm text-muted-foreground">Лимит номеров по тарифу: {maxAccounts}</p>}
+        </section>
+      )}
 
-      <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-        Холодные рассылки могут привести к блокировке номера. Используйте отдельный номер.
-      </p>
+      {hasConnected && !connecting && slots > 0 && (
+        <div>
+          <Button variant="outline" size="lg" disabled={pending} onClick={start}>
+            Подключить ещё номер
+          </Button>
+        </div>
+      )}
 
-      <Dialog
-        open={dialogOpen}
-        onOpenChange={(o) => {
-          setDialogOpen(o);
-          if (!o) setActiveId(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Подключение WhatsApp</DialogTitle>
-            <DialogDescription>
-              Откройте WhatsApp на телефоне → Связанные устройства → Привязать устройство и отсканируйте QR-код.
-            </DialogDescription>
-          </DialogHeader>
-          {active ? (
-            <ConnectProgress row={active} />
-          ) : (
-            <NewNumberForm
-              onCreated={async (id) => {
-                setActiveId(id);
-                await reload();
-              }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      {connecting && view.row && (
+        <section className="rounded-xl border bg-card p-4 sm:p-6" aria-live="polite">
+          {hasConnected && <h2 className="mb-4 text-lg font-semibold">Подключаем ещё один номер</h2>}
+          <div className="grid gap-6 md:grid-cols-[auto_1fr] md:items-center">
+            <div className="mx-auto flex w-full max-w-[280px] flex-col items-center gap-3">
+              <QrArea kind={view.kind} row={view.row} pending={pending} onRetry={() => retry(view.row!.id)} />
+            </div>
+            <Steps />
+          </div>
+        </section>
+      )}
     </div>
   );
 }
 
-function NewNumberForm({ onCreated }: { onCreated: (id: string) => Promise<void> }) {
-  const [label, setLabel] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    startTransition(async () => {
-      const res = await requestWaConnect(label);
-      if (res.ok) await onCreated(res.id);
-      else setError(res.error);
-    });
-  }
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="wa-label">Название (необязательно)</Label>
-        <Input
-          id="wa-label"
-          value={label}
-          maxLength={60}
-          placeholder="Например: Рабочий номер 1"
-          onChange={(e) => setLabel(e.target.value)}
-        />
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <DialogFooter>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Подождите…" : "Получить QR-код"}
-        </Button>
-      </DialogFooter>
-    </form>
+function QrArea({
+  kind,
+  row,
+  pending,
+  onRetry,
+}: {
+  kind: string;
+  row: WaAccount;
+  pending: boolean;
+  onRetry: () => void;
+}) {
+  const retryBtn = (
+    <Button size="lg" className="h-12 w-full text-base" disabled={pending} onClick={onRetry}>
+      {pending && <Loader2 className="size-5 animate-spin" aria-hidden="true" />}
+      Показать новый QR-код
+    </Button>
   );
-}
 
-function ConnectProgress({ row }: { row: WaAccount }) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 5000);
-    return () => clearInterval(t);
-  }, []);
-
-  const src = qrImageSrc(row.qr_base64);
-  const hint = waConnectHint(row, now);
-
-  if (row.status === "failed" || row.status === "banned" || row.status === "disconnected") {
+  if (kind === "qr") {
     return (
-      <p role="alert" className="text-sm text-destructive">
-        {row.last_error || waStatusLabel(row.status)}. Закройте окно и нажмите «Попробовать снова».
+      // eslint-disable-next-line @next/next/no-img-element -- data:-URL QR-кода, оптимизация не нужна
+      <img
+        src={qrImageSrc(row.qr_base64) ?? ""}
+        alt="QR-код для подключения WhatsApp"
+        width={280}
+        height={280}
+        className="size-[280px] rounded-lg border bg-white p-2"
+      />
+    );
+  }
+  if (kind === "pending") {
+    return (
+      <div className="flex size-[280px] flex-col items-center justify-center gap-4 rounded-lg border p-4 text-center">
+        <Loader2 className="size-10 animate-spin text-muted-foreground" aria-hidden="true" />
+        <p className="text-base text-muted-foreground">Готовим QR-код, это займёт до минуты…</p>
+      </div>
+    );
+  }
+  if (kind === "unavailable") {
+    return (
+      <>
+        <p role="alert" className="text-base">
+          Сервер подключения сейчас недоступен. Попробуйте через несколько минут.
+        </p>
+        {retryBtn}
+      </>
+    );
+  }
+  if (kind === "expired") {
+    return (
+      <>
+        <p className="text-base">QR-код устарел.</p>
+        {retryBtn}
+      </>
+    );
+  }
+  if (kind === "banned") {
+    return (
+      <p role="alert" className="text-base text-destructive">
+        Этот номер заблокирован WhatsApp. Подключите другой номер.
       </p>
     );
   }
-
   return (
-    <div className="flex flex-col items-center gap-3" aria-live="polite">
-      {row.status === "qr" && src ? (
-        // eslint-disable-next-line @next/next/no-img-element -- data:-URL QR-кода, оптимизация не нужна
-        <img src={src} alt="QR-код для подключения WhatsApp" width={264} height={264} className="rounded-md border bg-white p-2" />
-      ) : (
-        <div className="flex size-66 items-center justify-center rounded-md border text-sm text-muted-foreground">
-          Готовим QR-код…
-        </div>
-      )}
-      {hint === "server-unavailable" ? (
-        <p role="alert" className="text-sm text-destructive">
-          Сервер подключения недоступен, попробуйте позже
-        </p>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {row.status === "qr" ? "QR-код обновляется автоматически. Окно закроется само после подключения." : "Это займёт до 40 секунд."}
-        </p>
-      )}
-    </div>
+    <>
+      <p role="alert" className="text-base text-destructive">
+        {row.last_error || "Не получилось подключиться."}
+      </p>
+      {retryBtn}
+    </>
   );
 }

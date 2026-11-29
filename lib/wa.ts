@@ -43,3 +43,41 @@ export function qrImageSrc(qr: string | null | undefined): string | null {
 export function waSlotsLeft(maxAccounts: number, rows: Pick<WaAccount, "status">[]): number {
   return Math.max(0, maxAccounts - rows.filter((r) => r.status !== "failed").length);
 }
+
+/** Сколько живёт QR-код (как в n8n): дальше его надо показать заново. */
+export const WA_QR_TTL_MS = 5 * 60 * 1000;
+
+export type WaConnectKind =
+  | "none" // номера нет — показываем кнопку «Показать QR-код»
+  | "connected" // есть подключённый номер
+  | "pending" // готовим QR
+  | "qr" // QR готов, ждём сканирования
+  | "expired" // QR устарел
+  | "unavailable" // сервер подключения не отвечает
+  | "failed" // ошибка / отключён — можно повторить
+  | "banned"; // номер заблокирован — повтор не поможет
+
+export type WaConnectView = { kind: WaConnectKind; row: WaAccount | null };
+
+/** Что показать на странице подключения. Удаляемые номера не считаются. */
+export function waConnectView(rows: WaAccount[], now: Date): WaConnectView {
+  const live = rows.filter((r) => !r.delete_requested);
+  const connected = live.find((r) => r.status === "connected");
+  if (connected) return { kind: "connected", row: connected };
+  const row = [...live].sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? "")).at(-1) ?? null;
+  if (!row) return { kind: "none", row: null };
+  switch (row.status) {
+    case "qr": {
+      if (!qrImageSrc(row.qr_base64)) return { kind: "pending", row };
+      const at = row.qr_updated_at ? new Date(row.qr_updated_at).getTime() : null;
+      return { kind: at !== null && now.getTime() - at > WA_QR_TTL_MS ? "expired" : "qr", row };
+    }
+    case "pending":
+    case "creating":
+      return { kind: waConnectHint(row, now) === "server-unavailable" ? "unavailable" : "pending", row };
+    case "banned":
+      return { kind: "banned", row };
+    default:
+      return { kind: "failed", row };
+  }
+}

@@ -19,7 +19,7 @@ const STEP_INFO: Record<
     hint: "Отсканируйте QR-код телефоном — как в WhatsApp Web.",
     lockedHint: "",
     button: "Подключить",
-    href: "/app/channels",
+    href: "/app/channels?connect=1",
   },
   leads: {
     title: "Найдите, кому писать",
