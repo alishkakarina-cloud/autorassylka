@@ -16,7 +16,7 @@ export default function Page() {
       <Link href="/app/campaigns" className="text-sm text-muted-foreground hover:underline">
         ← Все рассылки
       </Link>
-      <h1 className="mt-2 mb-6 text-2xl font-semibold">Создать рассылку</h1>
+      <h1 className="mt-2 mb-4 sm:mb-6 text-xl font-semibold sm:text-2xl">Создать рассылку</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <Form />
       </Suspense>

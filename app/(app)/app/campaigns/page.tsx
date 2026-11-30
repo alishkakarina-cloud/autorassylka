@@ -53,26 +53,26 @@ async function List() {
       }),
   );
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-2 sm:space-y-3">
       {rows.map((r) => (
         <li key={r.id}>
           <Link
             href={`/app/campaigns/${r.id}`}
-            className="block rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="block rounded-lg border p-3 transition-colors sm:p-4 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium">{r.name}</span>
               <Badge variant={variant(r.status)}>{campaignStatusLabel(r.status)}</Badge>
             </div>
-            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              <span>{CHANNEL_LABELS[r.channel] ?? r.channel}</span>
-              {r.status !== "draft" && (
-                <span>
-                  Отправлено {sentById.get(r.id) ?? 0} / {r.total}
-                </span>
-              )}
-              <span>{fmtDate(r.created_at)}</span>
-            </div>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground sm:text-sm">
+              {[
+                CHANNEL_LABELS[r.channel] ?? r.channel,
+                r.status !== "draft" ? `Отправлено ${sentById.get(r.id) ?? 0} / ${r.total}` : null,
+                fmtDate(r.created_at),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
           </Link>
         </li>
       ))}
@@ -83,8 +83,8 @@ async function List() {
 export default function Page() {
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Рассылки</h1>
+      <div className="mb-4 sm:mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold sm:text-2xl">Рассылки</h1>
         <div className="flex gap-2">
           <Button asChild variant="outline">
             <Link href="/app/campaigns/stop-list">Стоп-лист</Link>

@@ -43,7 +43,7 @@ async function Stats({ searchParams }: { searchParams: SP }) {
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 sm:space-y-8">
       <div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Период">
           {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
@@ -150,7 +150,7 @@ async function Stats({ searchParams }: { searchParams: SP }) {
 export default function Page({ searchParams }: { searchParams: SP }) {
   return (
     <main className="mx-auto max-w-5xl p-4 sm:p-8">
-      <h1 className="mb-6 text-2xl font-semibold">Статистика</h1>
+      <h1 className="mb-4 sm:mb-6 text-xl font-semibold sm:text-2xl">Статистика</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <Stats searchParams={searchParams} />
       </Suspense>

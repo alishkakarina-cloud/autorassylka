@@ -40,8 +40,8 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
   const { connect } = await searchParams;
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
-      <h1 className="text-2xl font-semibold">WhatsApp</h1>
-      <p className="mt-1 mb-6 text-sm text-muted-foreground">
+      <h1 className="text-xl font-semibold sm:text-2xl">WhatsApp</h1>
+      <p className="mt-1 mb-4 sm:mb-6 text-sm text-muted-foreground">
         Рассылка уходит с вашего номера WhatsApp.
       </p>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>

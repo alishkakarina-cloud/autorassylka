@@ -217,7 +217,7 @@ async function LeadsView({ searchParams }: { searchParams: Promise<Raw> }) {
 export default function Page({ searchParams }: { searchParams: Promise<Raw> }) {
   return (
     <main className="mx-auto max-w-6xl p-4 sm:p-8">
-      <h1 className="mb-6 text-2xl font-semibold">Мои клиенты</h1>
+      <h1 className="mb-4 sm:mb-6 text-xl font-semibold sm:text-2xl">Мои клиенты</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <LeadsView searchParams={searchParams} />
       </Suspense>

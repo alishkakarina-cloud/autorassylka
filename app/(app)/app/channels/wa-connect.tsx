@@ -149,8 +149,8 @@ export function WaConnect({
       )}
 
       {view.kind === "none" && !hasConnected && (
-        <section className="flex flex-col items-center gap-4 rounded-xl border bg-card p-6 text-center sm:p-8">
-          <h2 className="text-2xl font-semibold">Подключите WhatsApp за 1 минуту</h2>
+        <section className="flex flex-col items-center gap-4 rounded-xl border bg-card p-4 text-center sm:p-8">
+          <h2 className="text-xl font-semibold sm:text-2xl">Подключите WhatsApp за 1 минуту</h2>
           <p className="text-base text-muted-foreground">
             Рассылка пойдёт с вашего номера. Нужен только телефон с WhatsApp.
           </p>

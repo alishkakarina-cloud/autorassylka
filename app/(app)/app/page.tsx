@@ -42,35 +42,35 @@ function StepCard({ n, step }: { n: number; step: OnboardingStep }) {
   return (
     <li
       className={cn(
-        "flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5",
+        "flex items-center gap-3 rounded-xl border bg-card p-3 sm:gap-4 sm:p-5",
         step.done && "bg-muted/40",
       )}
     >
       <div
         className={cn(
-          "flex size-10 shrink-0 items-center justify-center rounded-full text-base font-semibold",
+          "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold sm:size-10 sm:text-base",
           step.done ? "bg-emerald-600 text-white" : "border-2 border-primary text-primary",
         )}
         aria-hidden="true"
       >
-        {step.done ? <Check className="size-5" /> : n}
+        {step.done ? <Check className="size-4 sm:size-5" /> : n}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-base font-semibold">
+        <p className="text-sm font-semibold sm:text-base">
           {n}. {info.title}
           {step.done && <span className="sr-only"> — готово</span>}
         </p>
-        <p className="text-sm text-muted-foreground">
+        <p className="line-clamp-2 text-xs text-muted-foreground sm:text-sm">
           {step.done ? "Готово" : step.locked ? info.lockedHint : info.hint}
         </p>
       </div>
       {!step.done &&
         (step.locked ? (
-          <Button size="lg" disabled className="w-full sm:w-auto">
+          <Button disabled className="h-11 shrink-0 px-3 text-sm sm:h-10 sm:px-4">
             {info.button}
           </Button>
         ) : (
-          <Button asChild size="lg" className="w-full sm:w-auto">
+          <Button asChild className="h-11 shrink-0 px-3 text-sm sm:h-10 sm:px-4">
             <Link href={info.href}>{info.button}</Link>
           </Button>
         ))}
@@ -103,42 +103,42 @@ async function Dashboard() {
   const sent = typeof sentToday.data === "number" ? sentToday.data : 0;
 
   const today = (
-    <section aria-labelledby="today" className="space-y-3">
-      <h2 id="today" className="text-lg font-semibold">
+    <section aria-labelledby="today" className="space-y-2 sm:space-y-3">
+      <h2 id="today" className="text-base font-semibold sm:text-lg">
         Сегодня
       </h2>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-3xl font-semibold">{sent}</p>
-          <p className="text-sm text-muted-foreground">сообщений отправлено</p>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <div className="rounded-xl border bg-card p-3 sm:p-4">
+          <p className="text-2xl font-semibold sm:text-3xl">{sent}</p>
+          <p className="text-xs leading-tight text-muted-foreground sm:text-sm">отправлено</p>
         </div>
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-3xl font-semibold">{unread}</p>
-          <p className="mb-3 text-sm text-muted-foreground">новых ответов</p>
-          <Button asChild variant="outline" className="w-full">
-            <Link href="/app/inbox">Посмотреть ответы</Link>
-          </Button>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-3xl font-semibold">{active}</p>
-          <p className="mb-3 text-sm text-muted-foreground">рассылок идёт сейчас</p>
-          <Button asChild variant="outline" className="w-full">
-            <Link href="/app/campaigns">Мои рассылки</Link>
-          </Button>
-        </div>
+        <Link
+          href="/app/inbox"
+          className="flex min-h-11 flex-col rounded-xl border bg-card p-3 transition-colors hover:bg-muted sm:p-4"
+        >
+          <p className="text-2xl font-semibold sm:text-3xl">{unread}</p>
+          <p className="text-xs leading-tight text-muted-foreground sm:text-sm">новых ответов</p>
+        </Link>
+        <Link
+          href="/app/campaigns"
+          className="flex min-h-11 flex-col rounded-xl border bg-card p-3 transition-colors hover:bg-muted sm:p-4"
+        >
+          <p className="text-2xl font-semibold sm:text-3xl">{active}</p>
+          <p className="text-xs leading-tight text-muted-foreground sm:text-sm">рассылок идёт</p>
+        </Link>
       </div>
     </section>
   );
 
   const steps = (
-    <section aria-labelledby="steps" className="space-y-3">
+    <section aria-labelledby="steps" className="space-y-2 sm:space-y-3">
       <div>
-        <h2 id="steps" className="text-lg font-semibold">
+        <h2 id="steps" className="text-base font-semibold sm:text-lg">
           {state.allDone ? "Всё настроено" : "Три шага до первой рассылки"}
         </h2>
         {!state.allDone && <p className="text-sm text-muted-foreground">Сделано {state.doneCount} из 3</p>}
       </div>
-      <ol className="space-y-3">
+      <ol className="space-y-2 sm:space-y-3">
         {state.steps.map((s, i) => (
           <StepCard key={s.id} n={i + 1} step={s} />
         ))}
@@ -147,19 +147,19 @@ async function Dashboard() {
   );
 
   return state.allDone ? (
-    <div className="space-y-8">
+    <div className="space-y-5 sm:space-y-8">
       {today}
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <Button asChild size="lg">
+      <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
+        <Button asChild size="lg" className="w-full sm:w-auto">
           <Link href="/app/campaigns/new">Создать рассылку</Link>
         </Button>
-        <Button asChild size="lg" variant="outline">
+        <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
           <Link href="/app/searches/new">Найти ещё клиентов</Link>
         </Button>
       </div>
     </div>
   ) : (
-    <div className="space-y-8">
+    <div className="space-y-5 sm:space-y-8">
       {steps}
       {today}
     </div>
@@ -179,28 +179,44 @@ async function TariffCard() {
     ["Доступ до", until],
   ];
   return (
-    <Card className="max-w-md">
-      <CardHeader>
-        <CardTitle className="text-base">Ваш тариф</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <dl className="divide-y text-sm">
-          {rows.map(([k, v]) => (
+    <>
+      <details className="rounded-xl border bg-card sm:hidden">
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between px-3 text-sm font-medium">
+          <span>Ваш тариф: {p.tariff_name}</span>
+          <span className="text-xs text-muted-foreground">подробнее</span>
+        </summary>
+        <dl className="divide-y border-t px-3 text-sm">
+          {rows.slice(1).map(([k, v]) => (
             <div key={k} className="flex justify-between gap-4 py-1.5">
               <dt className="text-muted-foreground">{k}</dt>
               <dd className="font-medium">{v}</dd>
             </div>
           ))}
         </dl>
-      </CardContent>
-    </Card>
+      </details>
+      <Card className="hidden max-w-md sm:block">
+        <CardHeader>
+          <CardTitle className="text-base">Ваш тариф</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl className="divide-y text-sm">
+            {rows.map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4 py-1.5">
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="font-medium">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </CardContent>
+      </Card>
+    </>
   );
 }
 
 export default function ClientHome() {
   return (
-    <main className="mx-auto max-w-3xl space-y-8 p-4 sm:p-8">
-      <h1 className="text-2xl font-semibold">Главная</h1>
+    <main className="mx-auto max-w-3xl space-y-5 p-4 sm:space-y-8 sm:p-8">
+      <h1 className="text-xl font-semibold sm:text-2xl">Главная</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <Dashboard />
       </Suspense>

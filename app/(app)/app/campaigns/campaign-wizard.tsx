@@ -56,8 +56,8 @@ function toLocalInput(iso: string | null): string {
 
 function Progress({ step }: { step: number }) {
   return (
-    <nav aria-label="Шаги" className="mb-6">
-      <p className="mb-2 text-sm text-muted-foreground">
+    <nav aria-label="Шаги" className="mb-4 sm:mb-6">
+      <p className="mb-1.5 text-xs text-muted-foreground sm:mb-2 sm:text-sm">
         Шаг {step + 1} из {STEPS.length}
       </p>
       <ol className="grid grid-cols-4 gap-2">
@@ -76,7 +76,7 @@ function Progress({ step }: { step: number }) {
           </li>
         ))}
       </ol>
-      <h2 className="mt-4 text-xl font-semibold sm:hidden">{STEPS[step]}</h2>
+      <h2 className="mt-3 text-lg font-semibold sm:hidden">{STEPS[step]}</h2>
     </nav>
   );
 }
@@ -281,12 +281,12 @@ export function CampaignWizard({
       <Progress step={step} />
 
       {step === 0 && (
-        <section className="space-y-4" aria-labelledby="s1">
+        <section className="space-y-3 sm:space-y-4" aria-labelledby="s1">
           <h2 id="s1" className="hidden text-xl font-semibold sm:block">
             Кому пишем
           </h2>
           {searches.length === 0 && (
-            <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+            <p className="rounded-xl border border-dashed p-3 text-sm sm:p-4 text-muted-foreground">
               Вы ещё не искали клиентов.{" "}
               <Link href="/app/searches/new" className="font-medium text-foreground underline">
                 Найти клиентов
@@ -354,7 +354,7 @@ export function CampaignWizard({
             Не писать тем, кому уже писали
           </label>
 
-          <div className="rounded-xl bg-muted/60 p-4" role="status" aria-live="polite">
+          <div className="rounded-xl bg-muted/60 p-3 sm:p-4" role="status" aria-live="polite">
             {counting ? (
               <p className="text-sm text-muted-foreground">Считаем получателей…</p>
             ) : counts ? (
@@ -374,19 +374,19 @@ export function CampaignWizard({
       )}
 
       {step === 1 && (
-        <section className="space-y-4" aria-labelledby="s2">
+        <section className="space-y-3 sm:space-y-4" aria-labelledby="s2">
           <h2 id="s2" className="hidden text-xl font-semibold sm:block">
             Текст сообщения
           </h2>
           <div className="space-y-2">
             <p className="text-sm font-medium">Готовые тексты — нажмите, чтобы вставить и поправить:</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5 sm:gap-2">
               {TEMPLATES.map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => setTextAndPreview(t.text)}
-                  className="min-h-11 rounded-full border px-4 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="min-h-11 rounded-full border px-3 text-sm hover:bg-muted sm:px-4 focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   {t.title}
                 </button>
@@ -394,7 +394,7 @@ export function CampaignWizard({
             </div>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid gap-4 sm:gap-5 md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="wa" className="text-base font-semibold">
                 Ваше сообщение
@@ -441,7 +441,7 @@ export function CampaignWizard({
                 )}
               </div>
               {variants.length === 0 ? (
-                <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+                <p className="rounded-xl border border-dashed p-3 text-sm sm:p-4 text-muted-foreground">
                   Здесь появятся 3 примера вашего сообщения.
                 </p>
               ) : (
@@ -460,16 +460,16 @@ export function CampaignWizard({
       )}
 
       {step === 2 && (
-        <section className="space-y-5" aria-labelledby="s3">
+        <section className="space-y-4 sm:space-y-5" aria-labelledby="s3">
           <h2 id="s3" className="hidden text-xl font-semibold sm:block">
             Проверка
           </h2>
           <dl className="divide-y rounded-xl border bg-card text-base">
-            <div className="flex flex-col gap-0.5 p-4 sm:flex-row sm:justify-between sm:gap-4">
+            <div className="flex flex-col gap-0.5 p-3 sm:flex-row sm:p-4 sm:justify-between sm:gap-4">
               <dt className="text-muted-foreground">Получателей</dt>
               <dd className="font-semibold">{recipients}</dd>
             </div>
-            <div className="flex flex-col gap-0.5 p-4 sm:flex-row sm:justify-between sm:gap-4">
+            <div className="flex flex-col gap-0.5 p-3 sm:flex-row sm:p-4 sm:justify-between sm:gap-4">
               <dt className="text-muted-foreground">С какого номера</dt>
               <dd className="font-semibold">
                 {connected
@@ -477,11 +477,11 @@ export function CampaignWizard({
                   : "WhatsApp не подключён"}
               </dd>
             </div>
-            <div className="flex flex-col gap-0.5 p-4 sm:flex-row sm:justify-between sm:gap-4">
+            <div className="flex flex-col gap-0.5 p-3 sm:flex-row sm:p-4 sm:justify-between sm:gap-4">
               <dt className="text-muted-foreground">Когда пойдёт</dt>
               <dd className="font-semibold">{scheduleText}</dd>
             </div>
-            <div className="flex flex-col gap-0.5 p-4 sm:flex-row sm:justify-between sm:gap-4">
+            <div className="flex flex-col gap-0.5 p-3 sm:flex-row sm:p-4 sm:justify-between sm:gap-4">
               <dt className="text-muted-foreground">Сколько займёт</dt>
               <dd className="font-semibold">{estimate > 0 ? daysPhrase(estimate) : "—"}</dd>
             </div>
@@ -509,7 +509,7 @@ export function CampaignWizard({
 
           <details className="rounded-lg border">
             <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">Дополнительно</summary>
-            <div className="space-y-5 border-t p-4">
+            <div className="space-y-4 border-t p-3 sm:space-y-5 sm:p-4">
               <div className="space-y-2">
                 <Label htmlFor="country">Страна получателей</Label>
                 <select
@@ -592,7 +592,7 @@ export function CampaignWizard({
       )}
 
       {step === 3 && (
-        <section className="space-y-5 text-center sm:text-left" aria-labelledby="s4">
+        <section className="space-y-4 text-center sm:space-y-5 sm:text-left" aria-labelledby="s4">
           <h2 id="s4" className="hidden text-xl font-semibold sm:block">
             Запуск
           </h2>
@@ -614,7 +614,7 @@ export function CampaignWizard({
             <Button
               type="button"
               size="lg"
-              className="h-14 w-full text-lg sm:w-auto sm:min-w-72"
+              className="h-12 w-full text-base sm:h-14 sm:w-auto sm:min-w-72 sm:text-lg"
               disabled={pending}
               onClick={() => save(true)}
             >
@@ -640,7 +640,7 @@ export function CampaignWizard({
         </p>
       )}
 
-      <div className="sticky bottom-0 -mx-4 mt-6 flex gap-3 border-t bg-background px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0">
+      <div className="sticky bottom-0 -mx-4 mt-4 flex gap-2 border-t bg-background px-4 py-2 sm:mt-6 sm:gap-3 sm:py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0">
         {step > 0 && (
           <Button type="button" variant="outline" size="lg" disabled={pending} onClick={() => setStep(step - 1)}>
             Назад

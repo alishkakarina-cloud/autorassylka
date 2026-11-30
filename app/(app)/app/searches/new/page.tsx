@@ -17,7 +17,7 @@ export default function Page() {
       <Link href="/app/searches" className="text-sm text-muted-foreground hover:underline">
         ← Мои поиски
       </Link>
-      <h1 className="mt-2 mb-6 text-2xl font-semibold">Найти клиентов</h1>
+      <h1 className="mt-2 mb-4 sm:mb-6 text-xl font-semibold sm:text-2xl">Найти клиентов</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <Form />
       </Suspense>

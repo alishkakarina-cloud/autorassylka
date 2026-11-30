@@ -85,7 +85,7 @@ export function CabinetNav({ name, tariff, unread = 0 }: { name: string; tariff:
   );
 
   const account = (
-    <div className="border-t pt-4">
+    <div className="border-t pt-3">
       <p className="truncate text-sm font-medium">{name}</p>
       <p className="mb-3 truncate text-xs text-muted-foreground">Тариф: {tariff}</p>
       <form action={logout}>
@@ -113,7 +113,7 @@ export function CabinetNav({ name, tariff, unread = 0 }: { name: string; tariff:
 
       {/* Мобильный */}
       <header className="sticky top-0 z-40 border-b bg-card md:hidden">
-        <div className="flex items-center justify-between px-4 py-2">
+        <div className="flex h-12 items-center justify-between px-4">
           <p className="text-base font-semibold">Авторассылка</p>
           <button
             ref={menuBtn}
@@ -128,7 +128,7 @@ export function CabinetNav({ name, tariff, unread = 0 }: { name: string; tariff:
           </button>
         </div>
         {open && (
-          <div id="mobile-menu" className="flex flex-col gap-4 border-t px-4 py-4">
+          <div id="mobile-menu" className="flex flex-col gap-3 border-t px-4 py-3">
             {nav}
             {account}
           </div>

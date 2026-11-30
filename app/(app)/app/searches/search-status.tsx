@@ -93,12 +93,12 @@ export function SearchesList({ ownerId, initialRows }: { ownerId: string; initia
     );
   }
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-2 sm:space-y-3">
       {rows.map((r) => (
         <li key={r.id}>
           <Link
             href={`/app/searches/${r.id}`}
-            className="block rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="block rounded-lg border p-3 transition-colors sm:p-4 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium">
@@ -106,13 +106,13 @@ export function SearchesList({ ownerId, initialRows }: { ownerId: string; initia
               </span>
               <StatusBadge status={r.status} />
             </div>
-            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              <span>{r.sources.map((s) => SOURCE_LABELS[s] ?? s).join(", ")}</span>
-              <span>
-                Найдено {r.found_count}, добавлено {r.added_count}
-              </span>
-              <span>{fmtDate(r.created_at)}</span>
-            </div>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground sm:text-sm">
+              {[
+                r.sources.map((s) => SOURCE_LABELS[s] ?? s).join(", "),
+                `Найдено ${r.found_count}, добавлено ${r.added_count}`,
+                fmtDate(r.created_at),
+              ].join(" · ")}
+            </p>
           </Link>
         </li>
       ))}

@@ -42,7 +42,7 @@ export function StopListManager({ rows }: { rows: StopRow[] }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <form onSubmit={add} className="flex flex-col gap-2 sm:flex-row">
         <label htmlFor="stop-country" className="sr-only">
           Страна для номера

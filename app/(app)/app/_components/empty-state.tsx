@@ -14,7 +14,7 @@ export function EmptyState({
   action?: string;
 }) {
   return (
-    <div className="rounded-xl border border-dashed bg-card p-6 text-center sm:p-10">
+    <div className="rounded-xl border border-dashed bg-card p-4 text-center sm:p-10">
       <p className="text-lg font-semibold">{title}</p>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{text}</p>
       {href && action && (

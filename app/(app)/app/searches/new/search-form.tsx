@@ -93,7 +93,7 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
   const fieldCls = "text-base font-semibold";
 
   return (
-    <form onSubmit={submit} className="space-y-7">
+    <form onSubmit={submit} className="space-y-4 sm:space-y-7">
       <div className="space-y-2">
         <Label htmlFor="niche" className={fieldCls}>
           Кого ищем?
@@ -108,7 +108,7 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
           maxLength={100}
           className="text-base"
         />
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5 sm:gap-2">
           {NICHES.map((n) => (
             <button
               key={n}
@@ -116,7 +116,7 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
               onClick={() => setNiche(n)}
               aria-pressed={niche === n}
               className={
-                "min-h-11 rounded-full border px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 " +
+                "min-h-11 rounded-full border px-3 text-sm sm:px-4 focus-visible:outline-2 focus-visible:outline-offset-2 " +
                 (niche === n ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")
               }
             >
@@ -151,7 +151,7 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
               onClick={() => setMaxLeads(c)}
               aria-pressed={maxLeads === c}
               className={
-                "min-h-12 rounded-md border text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2 " +
+                "min-h-11 rounded-md border text-base sm:min-h-12 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 " +
                 (maxLeads === c ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")
               }
             >
@@ -174,7 +174,7 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
 
       <details className="rounded-lg border">
         <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">Дополнительно</summary>
-        <div className="space-y-6 border-t p-4">
+        <div className="space-y-4 border-t p-3 sm:space-y-6 sm:p-4">
           <div className="space-y-2">
             <Label htmlFor="country">Страна</Label>
             <select id="country" className={selectCls} value={country} onChange={(e) => setCountry(e.target.value)}>
@@ -232,7 +232,7 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
 
           <fieldset className="space-y-3">
             <legend className="mb-1 text-sm font-medium">Отбор</legend>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
               <div className="space-y-2">
                 <Label htmlFor="rmin">Рейтинг от</Label>
                 <RatingSelect id="rmin" value={ratingMin} onChange={setRatingMin} />
@@ -254,7 +254,7 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
                 />
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
               {TRI_FIELDS.map(([k, label]) => (
                 <div key={k} className="space-y-2">
                   <Label htmlFor={k}>{label}</Label>
@@ -280,9 +280,11 @@ export function SearchForm({ quotaLeft }: { quotaLeft: number | null }) {
           {error}
         </p>
       )}
-      <Button type="submit" size="lg" disabled={pending} className="w-full text-base sm:w-auto sm:min-w-48">
-        {pending ? "Запускаем…" : "Найти"}
-      </Button>
+      <div className="sticky bottom-0 z-30 -mx-4 border-t bg-background/95 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+        <Button type="submit" size="lg" disabled={pending} className="w-full text-base sm:w-auto sm:min-w-48">
+          {pending ? "Запускаем…" : "Найти"}
+        </Button>
+      </div>
     </form>
   );
 }

@@ -21,8 +21,8 @@ async function List() {
 export default function Page() {
   return (
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Найти клиентов</h1>
+      <div className="mb-4 sm:mb-6 flex items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold sm:text-2xl">Найти клиентов</h1>
         <Button asChild>
           <Link href="/app/searches/new">Найти клиентов</Link>
         </Button>
