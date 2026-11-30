@@ -1,11 +1,11 @@
 // Оценка «за сколько дней уйдёт рассылка».
 
 /** Ступени прогрева номера (сообщений в день), каждая по 2 дня. */
-export const WARMUP_STAGES = [10, 20, 35, 50] as const;
-const DEFAULT_LIMIT = 10;
+export const WARMUP_STAGES = [20, 35, 50] as const;
+const DEFAULT_LIMIT = 20;
 
 export type NumberInfo = {
-  /** Сколько номер может отправить сегодня (account_stats.limit_today); нет данных — 10. */
+  /** Сколько номер может отправить сегодня (account_stats.limit_today); нет данных — 20. */
   limitToday?: number | null;
 };
 

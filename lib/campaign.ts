@@ -100,10 +100,10 @@ function bishkekDayMs(d: Date): number {
   return Date.UTC(y, m - 1, dd);
 }
 
-/** Прогрев номера (копия scraper/src/send/limits.ts): 2 дня на ступень 10 → 20 → 35 → daily_limit. */
+/** Прогрев номера (копия scraper/src/send/limits.ts): 2 дня на ступень 20 → 35 → daily_limit. */
 export function warmupLimit(warmupStartedAt: Date, dailyLimit: number, now: Date): number {
   const day = Math.max(1, Math.round((bishkekDayMs(now) - bishkekDayMs(warmupStartedAt)) / 86_400_000) + 1);
-  const stage = day <= 2 ? 10 : day <= 4 ? 20 : day <= 6 ? 35 : dailyLimit;
+  const stage = day <= 2 ? 20 : day <= 4 ? 35 : dailyLimit;
   return Math.min(stage, dailyLimit);
 }
 

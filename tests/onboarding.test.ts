@@ -31,18 +31,18 @@ describe("onboardingState", () => {
 
 describe("estimateDays", () => {
   it("нет номеров или получателей — 0", () => {
-    expect(estimateDays(0, [{ limitToday: 10 }])).toBe(0);
+    expect(estimateDays(0, [{ limitToday: 20 }])).toBe(0);
     expect(estimateDays(40, [])).toBe(0);
   });
-  it("один новый номер: 10, 10, 20, 20 = 60", () => {
-    expect(estimateDays(10, [{ limitToday: 10 }])).toBe(1);
-    expect(estimateDays(20, [{ limitToday: 10 }])).toBe(2);
-    expect(estimateDays(40, [{ limitToday: 10 }])).toBe(3);
-    expect(estimateDays(60, [{ limitToday: 10 }])).toBe(4);
+  it("один новый номер: 20, 20, 35, 35 = 110", () => {
+    expect(estimateDays(20, [{ limitToday: 20 }])).toBe(1);
+    expect(estimateDays(40, [{ limitToday: 20 }])).toBe(2);
+    expect(estimateDays(75, [{ limitToday: 20 }])).toBe(3);
+    expect(estimateDays(110, [{ limitToday: 20 }])).toBe(4);
   });
-  it("нет данных о лимите — считаем 10", () => {
-    expect(estimateDays(20, [{}])).toBe(2);
-    expect(estimateDays(20, [{ limitToday: null }])).toBe(2);
+  it("нет данных о лимите — считаем 20", () => {
+    expect(estimateDays(40, [{}])).toBe(2);
+    expect(estimateDays(40, [{ limitToday: null }])).toBe(2);
   });
   it("прогретый номер на 50 в день", () => {
     expect(estimateDays(120, [{ limitToday: 50 }])).toBe(3);

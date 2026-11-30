@@ -203,11 +203,11 @@ describe.skipIf(!hasEnv)('runSendTick (live)', () => {
     expect((await f.messages(id)).map((m) => m.status)).toEqual(['pending']);
   });
 
-  it('прогрев: номер подключён вчера и 10 уже отправлено → не шлёт; тариф 2 в день → после 2 стоп', async () => {
+  it('прогрев: номер подключён вчера и 20 уже отправлено → не шлёт; тариф 2 в день → после 2 стоп', async () => {
     const owner = await f.client();
     await f.leads(owner, [{ mobile: true }]);
     const acc = await f.wa(owner, { connectedAt: new Date(MONDAY.getTime() - 86400_000) });
-    f.ok(await f.admin.from('usage_daily').insert({ owner_id: owner, account_kind: 'wa', account_id: acc.id, day: usageDay(MONDAY), sent: 10 }));
+    f.ok(await f.admin.from('usage_daily').insert({ owner_id: owner, account_kind: 'wa', account_id: acc.id, day: usageDay(MONDAY), sent: 20 }));
     await f.campaign(owner);
     const wa = fakeWa();
     await runSendTick(tickDeps(owner, clock(MONDAY), wa));

@@ -487,7 +487,7 @@ export function CampaignWizard({
             </div>
           </dl>
           <p className="text-sm text-muted-foreground">
-            Новый номер «прогревается»: сначала 10 сообщений в день, потом больше. Это защита от блокировки WhatsApp.
+            Новый номер «прогревается»: сначала 20 сообщений в день, потом больше. Это защита от блокировки WhatsApp.
           </p>
 
           <div className="space-y-2">

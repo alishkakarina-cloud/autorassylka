@@ -190,7 +190,7 @@ describe("лимиты дня на карточке кампании", () => {
   });
 
   it("warmupLimit и usageDay (Бишкек)", () => {
-    expect(warmupLimit(at("2026-11-30T00:00:00Z"), 50, now)).toBe(10);
+    expect(warmupLimit(at("2026-11-30T00:00:00Z"), 50, now)).toBe(20);
     expect(warmupLimit(at("2026-11-01T00:00:00Z"), 50, now)).toBe(50);
     expect(usageDay(at("2026-11-30T20:00:00Z"))).toBe("2026-12-01");
   });
@@ -207,12 +207,12 @@ describe("лимиты дня на карточке кампании", () => {
   it("лимит номера в прогреве", () => {
     const w = campaignWarnings({
       campaign: camp,
-      waAccounts: [wa({ warmup_started_at: "2026-11-30T00:00:00Z", sent_today: 10 })],
+      waAccounts: [wa({ warmup_started_at: "2026-11-30T00:00:00Z", sent_today: 20 })],
       emailAccounts: [],
-      usage: { tariffLimit: 100, sentToday: 10 },
+      usage: { tariffLimit: 100, sentToday: 20 },
       now,
     });
-    expect(w).toEqual(["Лимит номера +996555000001 на сегодня исчерпан (прогрев: 10 в день)"]);
+    expect(w).toEqual(["Лимит номера +996555000001 на сегодня исчерпан (прогрев: 20 в день)"]);
   });
   it("лимит номера после прогрева — без слова «прогрев»", () => {
     const w = campaignWarnings({
