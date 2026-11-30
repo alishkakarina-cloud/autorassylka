@@ -40,7 +40,7 @@ export async function proxy(request: NextRequest) {
       .eq("id", user.id)
       .maybeSingle();
     if (!profile) return response;
-    return redirectTo(profile.role === "admin" ? "/admin" : "/app");
+    return redirectTo("/app");
   }
 
   if (!user) return redirectTo("/login");

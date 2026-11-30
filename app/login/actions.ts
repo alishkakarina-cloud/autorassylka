@@ -19,7 +19,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     .select("role")
     .eq("id", data.user.id)
     .single();
-  redirect(profile?.role === "admin" ? "/admin" : "/app");
+  redirect("/app");
 }
 
 export async function logout() {
