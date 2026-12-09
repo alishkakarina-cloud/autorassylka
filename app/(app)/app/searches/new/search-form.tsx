@@ -11,6 +11,7 @@ import { COUNTRIES, TWOGIS_COUNTRIES } from "@/lib/validation/search";
 import { createSearch } from "../actions";
 
 const NICHES = [
+  "строительные компании (ПТО)",
   "кофейня",
   "автосервис",
   "салон красоты",
@@ -18,7 +19,6 @@ const NICHES = [
   "фитнес-клуб",
   "ресторан",
   "магазин одежды",
-  "строительная компания",
 ];
 const RATINGS = ["3", "3.5", "4", "4.5"];
 const TRI_FIELDS = [

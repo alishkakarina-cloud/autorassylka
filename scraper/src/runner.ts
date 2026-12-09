@@ -1,6 +1,7 @@
 // Исполнитель поиска: источники (или кэш) → слияние → справочник → обогащение → фильтры → лиды клиента.
 import type { Place, RawPlace, SearchFilters, Source } from './types';
 import { normalizeName, normalizePhone, toPlace } from './normalize';
+import { findPreset, withPreset } from './presets';
 import { mergePlacesIndexed } from './merge';
 import { applyFilters } from './filters';
 import { orderCandidates } from './order';
@@ -140,10 +141,15 @@ export async function runSearch(searchId: string, deps: RunDeps = {}): Promise<R
     const limit = collectLimit(search.max_leads, collectors.length);
     if (!collectors.length) return await finish('failed', '2ГИС: работает только для Кыргызстана и Казахстана');
 
-    const sourceFns: Record<Source, SourceFn> = {
+    const baseFns: Record<Source, SourceFn> = {
       google: deps.sources?.google ?? (searchGoogle as SourceFn),
       '2gis': deps.sources?.['2gis'] ?? (searchDgis as SourceFn),
     };
+    // Готовая ниша (например, «строительные компании (ПТО)»): несколько запросов + отсев лишнего.
+    const preset = findPreset(search.niche);
+    const sourceFns: Record<Source, SourceFn> = preset
+      ? { google: withPreset(baseFns.google, preset), '2gis': withPreset(baseFns['2gis'], preset) }
+      : baseFns;
 
     // 1. Сбор: кэш моложе 30 дней (и не меньше нужного объёма) или живой источник; источники параллельно.
     const collected: Collected[] = await Promise.all(
