@@ -142,18 +142,26 @@ async function loadLeads(supabase: Supabase, ownerId: string, r: RecipientsInput
   if (rows.length > MAX_LEADS) return { ok: false, error: "Слишком много клиентов — выберите меньше списков" };
   let leads = rows;
   if ((r.lead_filters as { notContacted?: boolean }).notContacted) {
-    const sent = await pageAll<{ lead_id: string }>((from, to) =>
+    // Уже написали или стоит в очереди другой кампании — по лиду и по самому номеру/почте.
+    const sent = await pageAll<{ lead_id: string; to_address: string }>((from, to) =>
       supabase
         .from("campaign_messages")
-        .select("lead_id")
+        .select("lead_id, to_address")
         .eq("owner_id", ownerId)
-        .eq("status", "sent")
+        .in("status", ["sent", "sending", "pending"])
         .order("id")
         .range(from, to),
     );
     if (!sent) return { ok: false, error: LEADS_LOAD_FAILED };
     const done = new Set(sent.map((s) => s.lead_id));
-    leads = rows.filter((l) => !l.lead_id || !done.has(l.lead_id));
+    const addrs = new Set(sent.map((s) => s.to_address));
+    const phone = (p: string | null) => (p ? "+" + p.replace(/\D/g, "") : null);
+    leads = rows.filter(
+      (l) =>
+        !(l.lead_id && done.has(l.lead_id)) &&
+        !(phone(l.phone) && addrs.has(phone(l.phone)!)) &&
+        !(l.email && addrs.has(l.email.trim().toLowerCase())),
+    );
   }
   return { ok: true, leads };
 }

@@ -107,6 +107,32 @@ describe.skipIf(!hasEnv)('materializeCampaign (live)', () => {
     expect(await materializeCampaign(id, deps)).toMatchObject({ started: true, total: 1 });
     expect((await f.messages(id)).map((m) => m.lead_id)).toEqual([ls[1].id]);
   });
+
+  it('notContacted: не пишет тем, кто в очереди другой кампании, и на тот же номер у другого лида', async () => {
+    const o = await f.client();
+    const [queued, twin, clean] = await f.leads(o, [{ mobile: true }, { mobile: true }, { mobile: true }]);
+    const other = await f.campaign(o, { status: 'running' });
+    // queued ждёт отправки в другой кампании; у twin тот же номер, что у уже отправленного сообщения.
+    f.ok(
+      await f.admin.from('campaign_messages').insert([
+        { campaign_id: other, owner_id: o, lead_id: queued.id, channel: 'whatsapp', to_address: queued.phone!, body: 'x', status: 'pending' },
+      ]),
+    );
+    const done = await f.campaign(o, { status: 'done' });
+    const [ghost] = await f.leads(o, [{ mobile: true, phone: twin.phone! }]);
+    f.ok(
+      await f.admin.from('campaign_messages').insert({
+        campaign_id: done, owner_id: o, lead_id: ghost.id, channel: 'whatsapp', to_address: twin.phone!, body: 'x', status: 'sent',
+      }),
+    );
+    const id = await f.campaign(o, { lead_filters: { notContacted: true } });
+    await materializeCampaign(id, deps);
+    const got = (await f.messages(id)).map((m) => m.lead_id);
+    expect(got).toContain(clean.id);
+    expect(got).not.toContain(queued.id);
+    expect(got).not.toContain(twin.id);
+    expect(got).not.toContain(ghost.id);
+  });
 });
 
 describe.skipIf(!hasEnv)('materializeCampaign: общий адрес у двух лидов (live)', () => {

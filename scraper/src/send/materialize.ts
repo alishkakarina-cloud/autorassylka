@@ -71,7 +71,10 @@ function applyFilters(q: any, searchIds: string[], f: Record<string, unknown>): 
   return q;
 }
 
-async function loadLeads(c: CampaignRow): Promise<LeadRow[]> {
+/** Статусы, при которых человеку уже написали или вот-вот напишут в другой кампании. */
+const CONTACTED_STATUSES = ['sent', 'sending', 'pending'];
+
+async function loadLeads(c: CampaignRow): Promise<{ leads: LeadRow[]; contactedAddrs: Set<string> }> {
   const out: LeadRow[] = [];
   for (let from = 0; ; from += PAGE) {
     const q = applyFilters(
@@ -83,23 +86,30 @@ async function loadLeads(c: CampaignRow): Promise<LeadRow[]> {
     out.push(...rows);
     if (rows.length < PAGE) break;
   }
-  if (!(c.lead_filters as { notContacted?: boolean })?.notContacted) return out;
+  const contactedAddrs = new Set<string>();
+  if (!(c.lead_filters as { notContacted?: boolean })?.notContacted) return { leads: out, contactedAddrs };
+  // «Только тем, кому ещё не писали»: исключаем и по лиду, и по самому номеру/почте —
+  // в том числе тех, кто стоит в очереди другой кампании (отправлено, отправляется, ждёт).
   const contacted = new Set<string>();
   for (let from = 0; ; from += PAGE) {
     const rows = check(
       await sdb()
         .from('campaign_messages')
-        .select('lead_id')
+        .select('lead_id, channel, to_address')
         .eq('owner_id', c.owner_id)
-        .eq('status', 'sent')
+        .neq('campaign_id', c.id)
+        .in('status', CONTACTED_STATUSES)
         .order('id')
         .range(from, from + PAGE - 1),
       'contacted',
-    ) as { lead_id: string }[];
-    rows.forEach((r) => contacted.add(r.lead_id));
+    ) as { lead_id: string; channel: string; to_address: string }[];
+    for (const r of rows) {
+      contacted.add(r.lead_id);
+      contactedAddrs.add(`${r.channel}|${r.to_address}`);
+    }
     if (rows.length < PAGE) break;
   }
-  return out.filter((l) => !contacted.has(l.lead_id));
+  return { leads: out.filter((l) => !contacted.has(l.lead_id)), contactedAddrs };
 }
 
 /** Адреса, по которым у кампании уже есть сообщения (повторная материализация). */
@@ -179,9 +189,11 @@ export async function materializeCampaign(id: string, deps: MaterializeDeps = de
     return { started: false, total: 0, reason: `status ${c.status}` };
   }
 
-  const leads = await loadLeads(c);
-  // Один адрес — одно сообщение в кампании по каналу (у разных лидов бывает общий номер/почта).
+  const { leads, contactedAddrs } = await loadLeads(c);
+  // Один адрес — одно сообщение в кампании по каналу (у разных лидов бывает общий номер/почта);
+  // адреса, которым уже писали в других кампаниях, тоже считаются занятыми.
   const seen = await existingAddresses(c.id);
+  for (const k of contactedAddrs) seen.add(k);
   const fresh = (channel: string, addr: string) => {
     const k = `${channel}|${addr}`;
     if (seen.has(k)) return false;
