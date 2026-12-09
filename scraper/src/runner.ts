@@ -148,7 +148,7 @@ export async function runSearch(searchId: string, deps: RunDeps = {}): Promise<R
     // Готовая ниша (например, «строительные компании (ПТО)»): несколько запросов + отсев лишнего.
     const preset = findPreset(search.niche);
     const sourceFns: Record<Source, SourceFn> = preset
-      ? { google: withPreset(baseFns.google, preset), '2gis': withPreset(baseFns['2gis'], preset) }
+      ? { google: withPreset(baseFns.google, preset), '2gis': withPreset(baseFns['2gis'], preset, preset.queries2gis ?? preset.queries) }
       : baseFns;
 
     // 1. Сбор: кэш моложе 30 дней (и не меньше нужного объёма) или живой источник; источники параллельно.

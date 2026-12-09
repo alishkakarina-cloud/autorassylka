@@ -10,6 +10,8 @@ export interface NichePreset {
   label: string;
   /** Что реально ищем на картах — по очереди, пока не наберём нужное число. */
   queries: string[];
+  /** Для 2ГИС — меньше запросов: он быстрее показывает капчу на частые поиски. */
+  queries2gis?: string[];
   /** Если название или рубрика содержит одно из этих слов — место не берём. */
   exclude: RegExp;
 }
@@ -25,6 +27,7 @@ export const PRESETS: NichePreset[] = [
       'проектно-строительная компания',
       'монолитные работы',
     ],
+    queries2gis: ['строительные компании', 'застройщики'],
     exclude: new RegExp(
       [
         'магазин', 'стройматериал', 'строительные материалы', 'рынок', 'гипермаркет', 'супермаркет',
@@ -58,19 +61,26 @@ type Opts = {
  * Обёртка над источником: ищет по всем запросам пресета по очереди,
  * убирает дубли (по sourceId) и лишние места, останавливается, набрав limit.
  */
-export function withPreset<O extends Opts>(fn: (o: O) => Promise<RawPlace[]>, preset: NichePreset) {
+export function withPreset<O extends Opts>(fn: (o: O) => Promise<RawPlace[]>, preset: NichePreset, queries = preset.queries) {
   return async (opts: O): Promise<RawPlace[]> => {
     const out = new Map<string, RawPlace>();
-    for (const q of preset.queries) {
+    for (const q of queries) {
       if (out.size >= opts.limit) break;
       if (opts.shouldStop && (await opts.shouldStop())) break;
       const base = out.size;
-      const raw = await fn({
-        ...opts,
-        niche: q,
-        limit: opts.limit - base,
-        onProgress: (n: number) => opts.onProgress?.(base + n),
-      });
+      let raw: RawPlace[];
+      try {
+        raw = await fn({
+          ...opts,
+          niche: q,
+          limit: opts.limit - base,
+          onProgress: (n: number) => opts.onProgress?.(base + n),
+        });
+      } catch (e) {
+        // Источник отказал на следующем запросе (капча, сбой) — отдаём то, что уже собрали.
+        if (out.size > 0) break;
+        throw e;
+      }
       for (const r of raw) {
         if (out.size >= opts.limit) break;
         if (out.has(r.sourceId) || isExcluded(r, preset)) continue;

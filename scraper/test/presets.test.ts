@@ -44,3 +44,18 @@ describe('пресет «строительные компании (ПТО)»', 
     expect(got).toHaveLength(2);
   });
 });
+
+describe('сбой на следующем запросе', () => {
+  it('отдаёт уже собранное, если упал не первый запрос', async () => {
+    const preset = findPreset('строительные компании (ПТО)')!;
+    let n = 0;
+    const fn = async () => { if (++n === 2) throw new Error('2ГИС: капча'); return [place('x' + n, 'Строй ' + n)]; };
+    const got = await withPreset(fn, preset, ['a', 'b', 'c'])({ niche: 'x', limit: 10 });
+    expect(got.map((p) => p.sourceId)).toEqual(['x1']);
+  });
+  it('пробрасывает ошибку, если упал первый запрос', async () => {
+    const preset = findPreset('строительные компании (ПТО)')!;
+    const fn = async () => { throw new Error('2ГИС: капча'); };
+    await expect(withPreset(fn, preset)({ niche: 'x', limit: 10 })).rejects.toThrow('капча');
+  });
+});
