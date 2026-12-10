@@ -44,6 +44,10 @@ async function looksBlocked(page: Page): Promise<boolean> {
   return (await page.locator('iframe[src*="captcha"], [class*="captcha" i], form[action*="captcha"]').count()) > 0;
 }
 
+async function waitHydrated(page: Page) {
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
+}
+
 /** Ссылки на карточки фирм в текущей выдаче: firmId → href (по одной на фирму). */
 async function firmLinks(page: Page, slug: string): Promise<string[]> {
   const hrefs = await page.$$eval(`a[href^="/${slug}/firm/"]`, (as) => as.map((a) => a.getAttribute('href') ?? ''));
@@ -102,6 +106,10 @@ async function runSession(opts: DgisSearchOpts, slug: string): Promise<RawPlace[
       .catch(() => false);
     await assertNotBlocked();
     if (!hasList) return [];
+    let listUrl = page.url();
+    // Ссылки в выдаче приходят с сервера раньше, чем оживает сам сайт. Клик до этого
+    // уводит на отдельную страницу фирмы (без items/byid) — ждём, пока сеть успокоится.
+    await waitHydrated(page);
 
     /** Клик по карточке → ответ items/byid (одна повторная попытка). */
     const openCard = async (id: string): Promise<Response | null> => {
@@ -113,6 +121,13 @@ async function runSession(opts: DgisSearchOpts, slug: string): Promise<RawPlace[
         const got = await resp;
         if (got) return got;
         await assertNotBlocked();
+        // Клик всё же ушёл со страницы выдачи — возвращаемся к списку и пробуем ещё раз.
+        if (!page.url().includes('/search/')) {
+          await page.goto(listUrl, { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch(() => {});
+          await page.waitForSelector(`a[href^="/${slug}/firm/"]`, { timeout: 20_000 }).catch(() => {});
+          await waitHydrated(page);
+          await assertNotBlocked();
+        }
       }
       return null;
     };
@@ -154,6 +169,7 @@ async function runSession(opts: DgisSearchOpts, slug: string): Promise<RawPlace[
       await page.waitForURL(new RegExp(`/page/${pageNo + 1}`), { timeout: 10_000 }).catch(() => {});
       await sleep(800);
       pageNo++;
+      listUrl = page.url();
     }
     if (skips.skipped) console.warn(`2ГИС: пропущено карточек: ${skips.skipped}`);
     return [...found.values()].slice(0, opts.limit);
