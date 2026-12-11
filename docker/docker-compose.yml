@@ -8,6 +8,11 @@ services:
       - "127.0.0.1:5678:5678"
     environment:
       - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=48
+      - EXECUTIONS_DATA_PRUNE_MAX_COUNT=5000
+      - EXECUTIONS_DATA_SAVE_ON_SUCCESS=none
+      - DB_SQLITE_VACUUM_ON_STARTUP=true
       - GENERIC_TIMEZONE=Asia/Bishkek
       - TZ=Asia/Bishkek
       - N8N_SECURE_COOKIE=false
