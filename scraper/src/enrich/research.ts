@@ -1,0 +1,152 @@
+import { safeGet } from './website';
+
+/** Что знаем о компании из карточки — вход для ИИ-изучения. */
+export interface ResearchInput {
+  name: string;
+  category: string | null;
+  city: string | null;
+  website: string | null;
+  instagram: string | null;
+  instagram_followers: number | null;
+  rating: number | null;
+  reviews_count: number | null;
+}
+
+export interface ResearchResult {
+  activity: string;
+  size: 'small' | 'medium' | 'large' | 'unknown';
+  pto_signals: string[];
+  score: number;
+  reason: string;
+  hook: string;
+}
+
+export type ResearchOutcome =
+  | { ok: true; result: ResearchResult }
+  | { ok: false; error: string; retry: boolean };
+
+const MAX_TEXT = 8000;
+const SUBPAGE_RE = /(o-nas|about|o_nas|onas|company|kompani|proekt|project|obekt|object|portfolio|контакт|kontakt|contact|о-нас|проект|объект)/i;
+const MAX_SUBPAGES = 2;
+
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&laquo;/gi, '«')
+    .replace(/&raquo;/gi, '»')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function subpageLinks(html: string, base: string): string[] {
+  const b = new URL(base);
+  const out: string[] = [];
+  for (const m of html.matchAll(/href\s*=\s*["']([^"'#]+)["']/gi)) {
+    if (!SUBPAGE_RE.test(decodeURIComponent(m[1]))) continue;
+    try {
+      const u = new URL(m[1].trim(), b);
+      if (u.hostname !== b.hostname || !/^https?:$/.test(u.protocol)) continue;
+      const s = u.toString();
+      if (s !== b.toString() && !out.includes(s)) out.push(s);
+    } catch {
+      /* битая ссылка */
+    }
+    if (out.length >= MAX_SUBPAGES) break;
+  }
+  return out;
+}
+
+/** Главная + до двух своих страниц «о нас / проекты / объекты / контакты», в виде текста ≤ 8000 символов. */
+export async function collectSiteText(url: string, get: typeof safeGet = safeGet): Promise<string> {
+  let target: string;
+  try {
+    target = new URL(/^[a-z]+:\/\//i.test(url.trim()) ? url.trim() : 'https://' + url.trim()).toString();
+  } catch {
+    return '';
+  }
+  const deadline = Date.now() + 30_000;
+  const home = await get(target, deadline).catch(() => null);
+  if (!home) return '';
+  const parts = [htmlToText(home.body)];
+  for (const link of subpageLinks(home.body, home.finalUrl)) {
+    const p = await get(link, deadline).catch(() => null);
+    if (p) parts.push(htmlToText(p.body));
+  }
+  return parts.join('\n\n').slice(0, MAX_TEXT);
+}
+
+export function buildPrompt(b: ResearchInput, siteText: string): string {
+  const card = [
+    `Название: ${b.name}`,
+    `Рубрика: ${b.category ?? '—'}`,
+    `Город: ${b.city ?? '—'}`,
+    `Сайт: ${b.website ?? 'нет'}`,
+    `Instagram: ${b.instagram ? '@' + b.instagram : 'нет'}${b.instagram_followers != null ? ` (${b.instagram_followers} подписчиков)` : ''}`,
+    `Рейтинг на картах: ${b.rating ?? '—'}, отзывов: ${b.reviews_count ?? 0}`,
+  ].join('\n');
+  return `Ты помогаешь отбирать строительные компании для предложения автоматизации ПТО (производственно-технического отдела): исполнительная документация, акты скрытых работ, КС-2/КС-3, сметы, журналы работ. Нам нужны компании, у которых много ручной бумажной работы ПТО.
+
+Оцени компанию по шкале 0–10.
+Высокая оценка: сами строят объекты (генподряд, застройщик, дороги, инженерные сети, монолит, металлоконструкции); несколько объектов одновременно или очереди; госзаказ/тендеры; средний или крупный размер (сайт с проектами, много отзывов, вакансии инженера ПТО/сметчика).
+Низкая оценка: магазины стройматериалов, риелторы, дизайн интерьеров, ремонт квартир частниками; нет ни сайта, ни Instagram, ни отзывов.
+
+Карточка компании:
+${card}
+
+Текст с сайта (может быть пустым):
+"""
+${siteText || '(сайт недоступен или отсутствует)'}
+"""
+
+Также напиши "hook" — одну короткую первую фразу личного сообщения в WhatsApp этой компании, на русском, на «вы», без приветствия и без предложения услуг. Опирайся ТОЛЬКО на факты из карточки и текста сайта (объект, направление, город). Ничего не выдумывай. Если конкретных фактов нет — нейтральная фраза о направлении компании в её городе.
+
+Ответь ТОЛЬКО JSON без пояснений:
+{"activity": "чем занимается, 1 предложение", "size": "small|medium|large|unknown", "pto_signals": ["признаки ручной работы ПТО"], "score": 0-10, "reason": "почему такая оценка, 1 предложение", "hook": "первая фраза"}`;
+}
+
+const SIZES = new Set(['small', 'medium', 'large', 'unknown']);
+const oneLine = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+export function parseResearch(raw: string): ResearchResult | null {
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start === -1 || end <= start) return null;
+  let o: Record<string, unknown>;
+  try {
+    o = JSON.parse(raw.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+  const n = typeof o.score === 'number' ? o.score : typeof o.score === 'string' ? Number(o.score) : NaN;
+  if (!Number.isFinite(n)) return null;
+  return {
+    activity: oneLine(o.activity, 300),
+    size: SIZES.has(String(o.size)) ? (o.size as ResearchResult['size']) : 'unknown',
+    pto_signals: Array.isArray(o.pto_signals) ? o.pto_signals.map((s) => oneLine(s, 150)).filter(Boolean).slice(0, 8) : [],
+    score: Math.min(10, Math.max(0, Math.round(n))),
+    reason: oneLine(o.reason, 300),
+    hook: oneLine(o.hook, 200),
+  };
+}
+
+export async function researchBusiness(
+  b: ResearchInput,
+  deps: { ask(prompt: string): Promise<string>; siteText?: typeof collectSiteText },
+): Promise<ResearchOutcome> {
+  const site = b.website ? await (deps.siteText ?? collectSiteText)(b.website).catch(() => '') : '';
+  let raw: string;
+  try {
+    raw = await deps.ask(buildPrompt(b, site));
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    const retry = status === undefined || status === 429 || status === 408 || status >= 500;
+    return { ok: false, error: `ИИ: ${status ?? ''} ${(e as Error).message}`.trim().slice(0, 300), retry };
+  }
+  const result = parseResearch(raw);
+  if (!result) return { ok: false, error: 'ИИ вернул не JSON', retry: false };
+  return { ok: true, result };
+}
