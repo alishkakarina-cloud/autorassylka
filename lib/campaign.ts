@@ -319,6 +319,7 @@ export function applyRecipientFilters<T extends Filterable<T>>(query: T, searchI
   if (typeof f.ratingMax === "number") q = q.lte("rating", f.ratingMax);
   if (typeof f.reviewsMin === "number") q = q.gte("reviews_count", f.reviewsMin);
   if (typeof f.reviewsMax === "number") q = q.lte("reviews_count", f.reviewsMax);
+  if (typeof f.minAiScore === "number") q = q.gte("ai_score", f.minAiScore);
   return q;
 }
 

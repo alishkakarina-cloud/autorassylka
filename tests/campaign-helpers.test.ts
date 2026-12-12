@@ -250,3 +250,13 @@ describe("лимиты дня на карточке кампании", () => {
     expect(remainingToday({ ...base, waAccounts: [], emailAccounts: [], usage: { tariffLimit: 5, sentToday: 0 } })).toBeNull();
   });
 });
+
+describe("applyRecipientFilters: порог ИИ", () => {
+  it("minAiScore → gte('ai_score')", () => {
+    const calls: unknown[][] = [];
+    const q: Record<string, (...a: unknown[]) => unknown> = {};
+    for (const m of ["eq", "in", "not", "is", "gte", "lte", "or"]) q[m] = (...a: unknown[]) => (calls.push([m, ...a]), q);
+    applyRecipientFilters(q as never, [], { minAiScore: 6 });
+    expect(calls).toContainEqual(["gte", "ai_score", 6]);
+  });
+});

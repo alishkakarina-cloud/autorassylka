@@ -23,6 +23,7 @@ interface LeadRow {
   phone: string | null;
   phone_is_mobile: boolean | null;
   email: string | null;
+  ai_hook: string | null;
 }
 
 export function normalizePhone(p: string | null | undefined): string | null {
@@ -68,6 +69,7 @@ function applyFilters(q: any, searchIds: string[], f: Record<string, unknown>): 
   if (typeof f.ratingMax === 'number') q = q.lte('rating', f.ratingMax);
   if (typeof f.reviewsMin === 'number') q = q.gte('reviews_count', f.reviewsMin);
   if (typeof f.reviewsMax === 'number') q = q.lte('reviews_count', f.reviewsMax);
+  if (typeof f.minAiScore === 'number') q = q.gte('ai_score', f.minAiScore);
   return q;
 }
 
@@ -78,7 +80,7 @@ async function loadLeads(c: CampaignRow): Promise<{ leads: LeadRow[]; contactedA
   const out: LeadRow[] = [];
   for (let from = 0; ; from += PAGE) {
     const q = applyFilters(
-      sdb().from('my_leads').select('lead_id, name, city, category, phone, phone_is_mobile, email').eq('owner_id', c.owner_id),
+      sdb().from('my_leads').select('lead_id, name, city, category, phone, phone_is_mobile, email, ai_hook').eq('owner_id', c.owner_id),
       c.search_ids ?? [],
       c.lead_filters ?? {},
     );
@@ -202,7 +204,7 @@ export async function materializeCampaign(id: string, deps: MaterializeDeps = de
   };
   const rows: Record<string, unknown>[] = [];
   for (const l of leads) {
-    const vars = { название: l.name ?? '', город: l.city ?? '', категория: l.category ?? '' };
+    const vars = { название: l.name ?? '', город: l.city ?? '', категория: l.category ?? '', зацепка: l.ai_hook ?? '' };
     const a = leadAddresses(l, c.channel, c.both_mode);
     if (a.wa && !fresh('whatsapp', a.wa)) a.wa = null;
     if (a.email && !fresh('email', a.email)) a.email = null;

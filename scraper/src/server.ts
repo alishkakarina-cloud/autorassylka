@@ -214,6 +214,7 @@ if (entry && import.meta.url.endsWith('/' + entry)) {
   failRunningSearches('Сбор прерван: сборщик перезапускался')
     .then((n) => n && console.log(`[startup] помечено прерванными поисков: ${n}`))
     .catch((e) => console.error('[startup] failRunningSearches', e));
+  startResearchLoop();
   buildServer()
     .listen({ port: 8090, host: '0.0.0.0' })
     .catch((e) => {

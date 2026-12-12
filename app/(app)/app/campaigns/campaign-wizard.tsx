@@ -24,6 +24,8 @@ export type SearchOption = {
   city: string;
   status: string;
   added_count: number;
+  /** Компании этого поиска изучает ИИ. */
+  ai_research: boolean;
   /** Сколько из найденных компаний с WhatsApp. */
   wa_count: number;
 };
@@ -95,8 +97,9 @@ export function CampaignWizard({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const f0 = (initial?.lead_filters ?? {}) as Filters;
-  const { notContacted: _nc, ...baseFilters } = f0;
+  const { notContacted: _nc, minAiScore: _ms, ...baseFilters } = f0;
   void _nc;
+  void _ms;
 
   const [step, setStep] = useState(0);
   const [now] = useState(() => new Date());
@@ -105,6 +108,9 @@ export function CampaignWizard({
   const [searchIds, setSearchIds] = useState<string[]>(initial?.search_ids ?? (searches[0] ? [searches[0].id] : []));
   const [pickAll, setPickAll] = useState(initial ? initial.search_ids.length === 0 : searches.length === 0);
   const [notContacted, setNotContacted] = useState(initial ? f0.notContacted === true : true);
+  const anyAi = searches.some((s) => s.ai_research);
+  const [aiOnly, setAiOnly] = useState(initial ? typeof f0.minAiScore === "number" : anyAi);
+  const [aiMin, setAiMin] = useState(typeof f0.minAiScore === "number" ? f0.minAiScore : 6);
   const [counts, setCounts] = useState<{ wa: number; stopped: number } | null>(null);
   const [counting, setCounting] = useState(false);
 
@@ -128,7 +134,11 @@ export function CampaignWizard({
   const [error, setError] = useState<string | null>(null);
 
   const baseFiltersRef = useRef<Filters>(baseFilters);
-  const filters = (): Filters => ({ ...baseFilters, ...(notContacted ? { notContacted: true } : {}) });
+  const filters = (): Filters => ({
+    ...baseFilters,
+    ...(notContacted ? { notContacted: true } : {}),
+    ...(aiOnly ? { minAiScore: aiMin } : {}),
+  });
   const effectiveIds = pickAll ? [] : searchIds;
   const idsKey = effectiveIds.join(",");
 
@@ -141,7 +151,11 @@ export function CampaignWizard({
         channel: "whatsapp",
         both_mode: "both",
         search_ids: idsKey ? idsKey.split(",") : [],
-        lead_filters: { ...baseFiltersRef.current, ...(notContacted ? { notContacted: true } : {}) },
+        lead_filters: {
+          ...baseFiltersRef.current,
+          ...(notContacted ? { notContacted: true } : {}),
+          ...(aiOnly ? { minAiScore: aiMin } : {}),
+        },
       });
       if (cancelled) return;
       setCounting(false);
@@ -152,7 +166,7 @@ export function CampaignWizard({
       cancelled = true;
       clearTimeout(t);
     };
-  }, [idsKey, notContacted]);
+  }, [idsKey, notContacted, aiOnly, aiMin]);
 
   const picked = searches.filter((s) => effectiveIds.includes(s.id));
   const first = picked[0];
@@ -170,6 +184,7 @@ export function CampaignWizard({
     название: "Кофейня Уют",
     город: first?.city || "Бишкек",
     категория: first?.niche || "кофейня",
+    зацепка: "Видел, что вы ведёте ЖК в трёх очередях.",
   };
   function refreshVariants(t: string) {
     if (!t.trim() || !validateTemplate(t).ok) return setVariants([]);
@@ -354,6 +369,34 @@ export function CampaignWizard({
             Не писать тем, кому уже писали
           </label>
 
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex min-h-11 items-center gap-3 text-base">
+              <input type="checkbox" className="size-5" checked={aiOnly} onChange={(e) => setAiOnly(e.target.checked)} />
+              Только подходящие по оценке ИИ
+            </label>
+            {aiOnly && (
+              <label className="flex min-h-11 items-center gap-2 text-base">
+                от
+                <select
+                  className="min-h-11 rounded-md border bg-background px-2"
+                  value={aiMin}
+                  onChange={(e) => setAiMin(Number(e.target.value))}
+                  aria-label="Минимальная оценка ИИ"
+                >
+                  {[3, 4, 5, 6, 7, 8, 9].map((n) => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+                из 10
+              </label>
+            )}
+          </div>
+          {aiOnly && (
+            <p className="text-sm text-muted-foreground">
+              ИИ изучает сайт каждой компании и ставит оценку: насколько у неё много ручной работы ПТО. Неизученные пока компании не попадут в рассылку.
+            </p>
+          )}
+
           <div className="rounded-xl bg-muted/60 p-3 sm:p-4" role="status" aria-live="polite">
             {counting ? (
               <p className="text-sm text-muted-foreground">Считаем получателей…</p>
@@ -415,9 +458,13 @@ export function CampaignWizard({
                 <Button type="button" variant="outline" onClick={() => insert("{город}")}>
                   + город
                 </Button>
+                <Button type="button" variant="outline" onClick={() => insert("{зацепка}")}>
+                  + личная фраза от ИИ
+                </Button>
               </div>
               <p className="text-sm text-muted-foreground">
                 В фигурных скобках через | — варианты: каждому выберется случайный, так сообщения не одинаковые.
+                {" "}{"{зацепка}"} — первая фраза, которую ИИ пишет под конкретную компанию (если компания не изучена — пропускается).
               </p>
               {placeholders && (
                 <p role="alert" className="text-sm text-destructive">

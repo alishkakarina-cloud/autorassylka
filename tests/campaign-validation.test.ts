@@ -123,3 +123,10 @@ describe("campaignStatusLabel", () => {
     expect(campaignStatusLabel("weird")).toBe("weird");
   });
 });
+
+describe("lead_filters.minAiScore", () => {
+  it("сохраняется 0–10 и отклоняет 11", () => {
+    expect(campaignSchema.parse({ ...valid, lead_filters: { minAiScore: 6 } }).lead_filters).toEqual({ minAiScore: 6 });
+    expect(campaignSchema.safeParse({ ...valid, lead_filters: { minAiScore: 11 } }).success).toBe(false);
+  });
+});

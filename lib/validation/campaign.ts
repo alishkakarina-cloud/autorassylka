@@ -14,7 +14,11 @@ export const DELAY_DEFAULTS = {
 export const TEMPLATE_MAX = 2000;
 export const SUBJECT_MAX = 150;
 
-export const leadFiltersSchema = filtersSchema.and(z.object({ notContacted: z.boolean().optional() }));
+export const leadFiltersSchema = filtersSchema.and(z.object({
+  notContacted: z.boolean().optional(),
+  /** Только компании с ИИ-оценкой не ниже (0–10). */
+  minAiScore: z.number().int().min(0, "Оценка от 0 до 10").max(10, "Оценка от 0 до 10").optional(),
+}));
 
 const delay = (min: number) =>
   z

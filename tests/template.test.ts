@@ -24,3 +24,14 @@ describe('template (shared vectors)', () => {
     expect(previewVariants('{a|b}', cases.vars, 5)).toHaveLength(5);
   });
 });
+
+describe('{зацепка}', () => {
+  const v = { название: 'СтройИнвест', город: 'Бишкек', категория: 'стройка', зацепка: '' };
+  it('пустая зацепка в начале — текст без пробелов и переносов в начале', () => {
+    expect(renderTemplate('{зацепка} Здравствуйте!', v, () => 0)).toBe('Здравствуйте!');
+    expect(renderTemplate('{зацепка}\n\nЗдравствуйте!', v, () => 0)).toBe('Здравствуйте!');
+  });
+  it('валидна как переменная', () => {
+    expect(validateTemplate('{зацепка} Привет')).toEqual({ ok: true });
+  });
+});
