@@ -17,6 +17,11 @@ export type Database = {
       businesses: {
         Row: {
           address: string | null
+          ai_error: string | null
+          ai_hook: string | null
+          ai_researched_at: string | null
+          ai_score: number | null
+          ai_summary: Json | null
           category: string | null
           city: string | null
           country: string
@@ -41,8 +46,14 @@ export type Database = {
           website: string | null
           website_domain: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
+          ai_error?: string | null
+          ai_hook?: string | null
+          ai_researched_at?: string | null
+          ai_score?: number | null
+          ai_summary?: Json | null
           category?: string | null
           city?: string | null
           country: string
@@ -69,6 +80,11 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          ai_error?: string | null
+          ai_hook?: string | null
+          ai_researched_at?: string | null
+          ai_score?: number | null
+          ai_summary?: Json | null
           category?: string | null
           city?: string | null
           country?: string
@@ -119,6 +135,7 @@ export type Database = {
           unsubscribe_token: string | null
           wa_account_id: string | null
         }
+        ComputedFields: never
         Insert: {
           attempted_at?: string | null
           attempts?: number
@@ -239,6 +256,7 @@ export type Database = {
           wa_delay_min: number
           wa_template: string | null
         }
+        ComputedFields: never
         Insert: {
           both_mode?: string
           channel: string
@@ -335,6 +353,7 @@ export type Database = {
           status: string
           verified_at: string | null
         }
+        ComputedFields: never
         Insert: {
           consecutive_errors?: number
           created_at?: string
@@ -409,6 +428,7 @@ export type Database = {
           kind: string | null
           value: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           kind?: string | null
@@ -449,6 +469,7 @@ export type Database = {
           subject: string | null
           wa_account_id: string | null
         }
+        ComputedFields: never
         Insert: {
           attachment_names?: string[] | null
           attempted_at?: string | null
@@ -565,6 +586,7 @@ export type Database = {
           search_id: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           business_id: string
           created_at?: string
@@ -629,6 +651,7 @@ export type Database = {
           role: string
           tariff_name: string
         }
+        ComputedFields: never
         Insert: {
           access_until?: string | null
           created_at?: string
@@ -670,6 +693,7 @@ export type Database = {
           scraped_at: string
           source: string | null
         }
+        ComputedFields: never
         Insert: {
           business_ids: string[]
           city_norm?: string | null
@@ -695,6 +719,7 @@ export type Database = {
       searches: {
         Row: {
           added_count: number
+          ai_research: boolean
           cancel_requested: boolean
           city: string
           claimed_at: string | null
@@ -714,8 +739,10 @@ export type Database = {
           started_at: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           added_count?: number
+          ai_research?: boolean
           cancel_requested?: boolean
           city: string
           claimed_at?: string | null
@@ -737,6 +764,7 @@ export type Database = {
         }
         Update: {
           added_count?: number
+          ai_research?: boolean
           cancel_requested?: boolean
           city?: string
           claimed_at?: string | null
@@ -775,6 +803,7 @@ export type Database = {
           reason: string | null
           value: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -809,6 +838,7 @@ export type Database = {
           owner_id: string
           sent: number
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           account_kind: string
@@ -854,6 +884,7 @@ export type Database = {
           status: string
           warmup_started_at: string | null
         }
+        ComputedFields: never
         Insert: {
           connect_started_at?: string
           connected_at?: string | null
@@ -920,6 +951,7 @@ export type Database = {
           owner_id: string | null
           unread_count: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "inbox_messages_owner_id_fkey"
@@ -933,6 +965,10 @@ export type Database = {
       my_leads: {
         Row: {
           address: string | null
+          ai_hook: string | null
+          ai_researched_at: string | null
+          ai_score: number | null
+          ai_summary: Json | null
           business_id: string | null
           category: string | null
           city: string | null
@@ -954,6 +990,7 @@ export type Database = {
           sources: string[] | null
           website: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "leads_owner_id_fkey"
@@ -987,7 +1024,7 @@ export type Database = {
         }[]
       }
       admin_summary: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           active_campaigns: number
           email: string
@@ -999,6 +1036,46 @@ export type Database = {
           sent_today: number
           wa_numbers: number
         }[]
+      }
+      ai_research_queue: {
+        Args: { p_limit: number }
+        Returns: {
+          address: string | null
+          ai_error: string | null
+          ai_hook: string | null
+          ai_researched_at: string | null
+          ai_score: number | null
+          ai_summary: Json | null
+          category: string | null
+          city: string | null
+          country: string
+          dgis_id: string | null
+          email: string | null
+          enriched_at: string | null
+          google_place_id: string | null
+          id: string
+          instagram: string | null
+          instagram_enriched_at: string | null
+          instagram_followers: number | null
+          lat: number | null
+          lng: number | null
+          name: string
+          phone: string | null
+          phone_is_mobile: boolean
+          rating: number | null
+          reviews_count: number | null
+          scraped_at: string
+          source_urls: Json
+          sources: string[]
+          website: string | null
+          website_domain: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "businesses"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       bump_usage: {
         Args: {
@@ -1068,9 +1145,10 @@ export type Database = {
         }
       }
       claim_next_search: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           added_count: number
+          ai_research: boolean
           cancel_requested: boolean
           city: string
           claimed_at: string | null
@@ -1134,9 +1212,9 @@ export type Database = {
         }
       }
       finish_done_campaigns: { Args: { p_owners?: string[] }; Returns: number }
-      has_access: { Args: never; Returns: boolean }
+      has_access: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_lead_for_business: { Args: { p_business: string }; Returns: boolean }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_stopped: {
         Args: { p_owner: string; p_value: string }
         Returns: boolean
@@ -1162,7 +1240,7 @@ export type Database = {
         Returns: string
       }
       stop_value_norm: { Args: { v: string }; Returns: string }
-      wa_slots_left: { Args: never; Returns: number }
+      wa_slots_left: { Args: Record<PropertyKey, never>; Returns: number }
     }
     Enums: {
       [_ in never]: never

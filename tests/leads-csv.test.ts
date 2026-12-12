@@ -6,6 +6,7 @@ const base: MyLead = {
   created_at: "2026-11-25T23:30:00Z", business_id: "b", name: "Кофе", category: "Кафе", address: "ул. 1",
   city: "Бишкек", country: "KG", phone: "+996555", phone_is_mobile: true, email: null, website: null,
   instagram: null, instagram_followers: 120, rating: 4.5, reviews_count: 10, sources: ["2gis", "google"],
+  ai_score: null, ai_summary: null, ai_hook: null, ai_researched_at: null,
 };
 
 describe("toCsv", () => {

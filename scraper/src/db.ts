@@ -127,6 +127,11 @@ export interface BusinessRow {
   scraped_at: string;
   enriched_at: string | null;
   instagram_enriched_at: string | null;
+  ai_researched_at?: string | null;
+  ai_score?: number | null;
+  ai_summary?: unknown;
+  ai_hook?: string | null;
+  ai_error?: string | null;
 }
 
 const COLS =
