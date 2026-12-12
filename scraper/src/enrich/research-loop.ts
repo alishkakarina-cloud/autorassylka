@@ -1,0 +1,90 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { sdb } from '../send/db';
+import { researchBusiness, type ResearchInput } from './research';
+
+const MODEL = 'claude-haiku-5-5';
+const INTERVAL_MS = 60_000;
+const BACKOFF_MS = 10 * 60_000;
+const BATCH = 5;
+
+export interface LoopDeps {
+  load(limit: number): Promise<(ResearchInput & { id: string })[]>;
+  save(id: string, patch: Record<string, unknown>): Promise<void>;
+  research: typeof researchBusiness;
+  ask(prompt: string): Promise<string>;
+  now?: () => Date;
+}
+
+/**
+ * Одна пачка ИИ-изучения. Временная ошибка ИИ (сеть/429/5xx) — компанию не трогаем и
+ * останавливаем пачку: следующие упадут так же, попробуем позже.
+ */
+export async function runResearchBatch(deps: LoopDeps, limit = BATCH) {
+  const stats = { done: 0, failed: 0, retryLater: 0 };
+  const now = deps.now ?? (() => new Date());
+  for (const b of await deps.load(limit)) {
+    const r = await deps.research(b, { ask: deps.ask });
+    const at = now().toISOString();
+    if (r.ok) {
+      const { score, hook, activity, size, pto_signals, reason } = r.result;
+      await deps.save(b.id, {
+        ai_researched_at: at, ai_score: score, ai_hook: hook, ai_error: null,
+        ai_summary: { activity, size, pto_signals, reason },
+      });
+      stats.done++;
+    } else if (r.retry) {
+      stats.retryLater++;
+      break;
+    } else {
+      await deps.save(b.id, { ai_researched_at: at, ai_error: r.error });
+      stats.failed++;
+    }
+  }
+  return stats;
+}
+
+function realDeps(client: Anthropic): LoopDeps {
+  return {
+    async load(limit) {
+      const { data, error } = await sdb().rpc('ai_research_queue', { p_limit: limit });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as (ResearchInput & { id: string })[];
+    },
+    async save(id, patch) {
+      const { error } = await sdb().from('businesses').update(patch).eq('id', id);
+      if (error) throw new Error(error.message);
+    },
+    research: researchBusiness,
+    async ask(prompt) {
+      const msg = await client.messages.create({ model: MODEL, max_tokens: 700, messages: [{ role: 'user', content: prompt }] });
+      return msg.content.map((c) => (c.type === 'text' ? c.text : '')).join('');
+    },
+  };
+}
+
+/** Фоновое изучение раз в минуту. Без ANTHROPIC_API_KEY — выключено, остальное работает. */
+export function startResearchLoop(): void {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    console.log('[research] ИИ-изучение выключено: нет ANTHROPIC_API_KEY');
+    return;
+  }
+  const deps = realDeps(new Anthropic());
+  let busy = false;
+  let pauseUntil = 0;
+  const tick = async () => {
+    if (busy || Date.now() < pauseUntil) return;
+    busy = true;
+    try {
+      const s = await runResearchBatch(deps);
+      if (s.done || s.failed || s.retryLater) console.log('[research]', JSON.stringify(s));
+      if (s.retryLater) pauseUntil = Date.now() + BACKOFF_MS;
+    } catch (e) {
+      console.error('[research] ошибка:', (e as Error).message);
+      pauseUntil = Date.now() + BACKOFF_MS;
+    } finally {
+      busy = false;
+    }
+  };
+  setInterval(tick, INTERVAL_MS).unref();
+  void tick();
+}

@@ -10,6 +10,7 @@ import { verifyEmailAccount } from './send/email';
 import { handleInboundWa } from './inbox/inbound-wa';
 import { runImapTick, type ImapTickStats } from './inbox/imap';
 import { runSendTick, type SendDeps, type TickStats } from './send/sender';
+import { startResearchLoop } from './enrich/research-loop';
 
 interface DgisBody {
   niche?: string;
