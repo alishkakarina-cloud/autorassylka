@@ -108,8 +108,8 @@ export function CampaignWizard({
   const [searchIds, setSearchIds] = useState<string[]>(initial?.search_ids ?? (searches[0] ? [searches[0].id] : []));
   const [pickAll, setPickAll] = useState(initial ? initial.search_ids.length === 0 : searches.length === 0);
   const [notContacted, setNotContacted] = useState(initial ? f0.notContacted === true : true);
-  const anyAi = searches.some((s) => s.ai_research);
-  const [aiOnly, setAiOnly] = useState(initial ? typeof f0.minAiScore === "number" : anyAi);
+  // Пока клиент сам не трогал галочку — она следует за выбранными поисками (ПТО → включена).
+  const [aiManual, setAiManual] = useState<boolean | null>(initial ? typeof f0.minAiScore === "number" : null);
   const [aiMin, setAiMin] = useState(typeof f0.minAiScore === "number" ? f0.minAiScore : 6);
   const [counts, setCounts] = useState<{ wa: number; stopped: number } | null>(null);
   const [counting, setCounting] = useState(false);
@@ -141,6 +141,8 @@ export function CampaignWizard({
   });
   const effectiveIds = pickAll ? [] : searchIds;
   const idsKey = effectiveIds.join(",");
+  const aiOnly =
+    aiManual ?? searches.some((s) => s.ai_research && (effectiveIds.length === 0 || effectiveIds.includes(s.id)));
 
   // Пересчёт получателей при смене выбора
   useEffect(() => {
@@ -371,7 +373,7 @@ export function CampaignWizard({
 
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex min-h-11 items-center gap-3 text-base">
-              <input type="checkbox" className="size-5" checked={aiOnly} onChange={(e) => setAiOnly(e.target.checked)} />
+              <input type="checkbox" className="size-5" checked={aiOnly} onChange={(e) => setAiManual(e.target.checked)} />
               Только подходящие по оценке ИИ
             </label>
             {aiOnly && (
