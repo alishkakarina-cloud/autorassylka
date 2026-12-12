@@ -44,6 +44,17 @@ export function LeadsFilters({ query }: { query: LeadsQuery }) {
           ))}
         </select>
       </label>
+      <label className="grid gap-1 text-sm">
+        <span className="text-muted-foreground">Оценка ИИ от</span>
+        <select name="aiMin" defaultValue={query.aiMin ?? ""} className={selectClass}>
+          <option value="">Любая</option>
+          {[3, 4, 5, 6, 7, 8, 9].map((n) => (
+            <option key={n} value={n}>
+              {n}+
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="flex items-end gap-2 sm:col-span-3 lg:col-span-1">
         <Button type="submit">Показать</Button>
         <Button asChild variant="outline">

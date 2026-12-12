@@ -13,7 +13,7 @@ describe("toCsv", () => {
   it("начинается с BOM и русского заголовка", () => {
     const csv = toCsv([]);
     expect(csv.startsWith("\uFEFF")).toBe(true);
-    expect(csv).toContain("Название;Категория;Город;Адрес;Телефон;WhatsApp;Email;Сайт;Instagram;Подписчики;Рейтинг;Отзывы;Источники;Добавлен");
+    expect(csv).toContain("Название;Категория;Город;Адрес;Телефон;WhatsApp;Email;Сайт;Instagram;Подписчики;Рейтинг;Отзывы;Источники;Добавлен;Оценка ИИ;Чем занимается;Почему такая оценка;Первая фраза");
   });
   it("экранирует ; и кавычки", () => {
     const csv = toCsv([{ ...base, name: 'Кофе; "Хаус"' }]);
@@ -29,7 +29,7 @@ describe("toCsv", () => {
   });
   it("WhatsApp, источники и дата", () => {
     const row = toCsv([base]).split("\r\n")[1];
-    expect(row).toBe('Кофе;Кафе;Бишкек;ул. 1;"=""+996555""";да;;;;120;4.5;10;2ГИС, Google;2026-11-25');
+    expect(row).toBe('Кофе;Кафе;Бишкек;ул. 1;"=""+996555""";да;;;;120;4.5;10;2ГИС, Google;2026-11-25;;;;');
   });
 });
 
@@ -76,5 +76,25 @@ describe("applyLeadFilters like-escape", () => {
   it("экранирует % и _", () => {
     expect(run("50%")).toBe("%50\\%%");
     expect(run("a_b")).toBe("%a\\_b%");
+  });
+});
+
+describe("ИИ-досье в выгрузке и фильтре", () => {
+  it("оценка, чем занимается, причина и зацепка в конце строки", () => {
+    const row = toCsv([{ ...base, ai_score: 8, ai_hook: "Видел ваш ЖК.", ai_summary: { activity: "Застройщик", reason: "Много объектов", size: "medium", pto_signals: [] } }]).split("\r\n")[1];
+    expect(row.endsWith(";8;Застройщик;Много объектов;Видел ваш ЖК.")).toBe(true);
+  });
+  it("aiMin из адресной строки: 0–10, мусор отбрасывается", () => {
+    expect(leadsQuerySchema.parse({ aiMin: "6" }).aiMin).toBe(6);
+    expect(leadsQuerySchema.parse({ aiMin: "11" }).aiMin).toBeUndefined();
+    expect(leadsQuerySchema.parse({ aiMin: "x" }).aiMin).toBeUndefined();
+  });
+  it("aiMin → gte(ai_score)", () => {
+    const calls: unknown[][] = [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const m: any = {};
+    for (const k of ["eq", "not", "is", "gte", "or", "ilike"]) m[k] = (...a: unknown[]) => (calls.push([k, ...a]), m);
+    applyLeadFilters(m, leadsQuerySchema.parse({ aiMin: "6" }));
+    expect(calls).toContainEqual(["gte", "ai_score", 6]);
   });
 });

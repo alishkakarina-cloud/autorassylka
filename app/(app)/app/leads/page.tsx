@@ -4,14 +4,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireAccess } from "@/lib/access";
-import { applyLeadFilters, PAGE_SIZE, parseLeadsQuery, sourcesLabel, type LeadsQuery, type MyLead } from "@/lib/leads";
+import { aiSummary, applyLeadFilters, PAGE_SIZE, parseLeadsQuery, sourcesLabel, type LeadsQuery, type MyLead } from "@/lib/leads";
 import { createServerClient } from "@/lib/supabase/server";
 import { EmptyState } from "../_components/empty-state";
 import { LeadsFilters } from "./leads-filters";
 
 type Raw = Record<string, string | string[] | undefined>;
 
-const PARAM_KEYS = ["search", "q", "hasPhone", "hasWhatsapp", "hasEmail", "hasWebsite", "hasInstagram", "ratingMin"] as const;
+const PARAM_KEYS = ["search", "q", "hasPhone", "hasWhatsapp", "hasEmail", "hasWebsite", "hasInstagram", "ratingMin", "aiMin"] as const;
 
 function paramsString(q: LeadsQuery, page?: number): string {
   const p = new URLSearchParams();
@@ -74,6 +74,42 @@ function Insta({ l }: { l: MyLead }) {
   );
 }
 
+const SIZE_LABEL: Record<string, string> = { small: "небольшая", medium: "средняя", large: "крупная" };
+
+function AiScore({ l }: { l: MyLead }) {
+  if (l.ai_score === null) {
+    return <span className="text-xs text-muted-foreground" title={l.ai_researched_at ? "ИИ не смог изучить компанию" : "ИИ ещё не изучал эту компанию"}>{l.ai_researched_at ? "не удалось" : "—"}</span>;
+  }
+  const tone =
+    l.ai_score >= 6
+      ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100"
+      : l.ai_score >= 3
+        ? "bg-muted text-foreground"
+        : "bg-red-100 text-red-900 dark:bg-red-900/40 dark:text-red-100";
+  return (
+    <span className={`inline-flex min-w-9 justify-center rounded-full px-2 py-0.5 text-sm font-semibold ${tone}`} title="Оценка ИИ: насколько много ручной работы ПТО">
+      {l.ai_score}/10
+    </span>
+  );
+}
+
+function AiDossier({ l }: { l: MyLead }) {
+  if (l.ai_score === null) return null;
+  const s = aiSummary(l.ai_summary);
+  return (
+    <details className="mt-1 text-sm font-normal">
+      <summary className="min-h-6 cursor-pointer text-xs text-muted-foreground underline underline-offset-2">Досье ИИ</summary>
+      <div className="mt-1 grid gap-1 rounded-md bg-muted/60 p-2 text-xs">
+        {s.activity && <p><b>Чем занимаются:</b> {s.activity}</p>}
+        {SIZE_LABEL[s.size] && <p><b>Размер:</b> {SIZE_LABEL[s.size]}</p>}
+        {s.pto_signals.length > 0 && <p><b>Признаки ПТО:</b> {s.pto_signals.join("; ")}</p>}
+        {s.reason && <p><b>Почему:</b> {s.reason}</p>}
+        {l.ai_hook && <p><b>Первая фраза:</b> «{l.ai_hook}»</p>}
+      </div>
+    </details>
+  );
+}
+
 function rating(l: MyLead): string {
   if (l.rating === null && l.reviews_count === null) return "—";
   return `${l.rating ?? "—"}${l.reviews_count !== null ? ` (${l.reviews_count})` : ""}`;
@@ -132,6 +168,7 @@ async function LeadsView({ searchParams }: { searchParams: Promise<Raw> }) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Название</TableHead>
+                  <TableHead>ИИ</TableHead>
                   <TableHead>Категория</TableHead>
                   <TableHead>Телефон</TableHead>
                   <TableHead>Email</TableHead>
@@ -147,6 +184,10 @@ async function LeadsView({ searchParams }: { searchParams: Promise<Raw> }) {
                     <TableCell className="font-medium whitespace-normal">
                       {l.name}
                       {l.city && <div className="text-xs font-normal text-muted-foreground">{l.city}</div>}
+                      <AiDossier l={l} />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <AiScore l={l} />
                     </TableCell>
                     <TableCell className="whitespace-normal">{l.category ?? "—"}</TableCell>
                     <TableCell className="whitespace-nowrap">
@@ -170,7 +211,10 @@ async function LeadsView({ searchParams }: { searchParams: Promise<Raw> }) {
           <ul className="grid gap-3 md:hidden">
             {rows.map((l) => (
               <li key={l.lead_id} className="grid gap-1 rounded-lg border p-3 text-sm">
-                <div className="font-medium">{l.name}</div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-medium">{l.name}</span>
+                  <AiScore l={l} />
+                </div>
                 <div className="text-xs text-muted-foreground">
                   {[l.category, l.city].filter(Boolean).join(" · ") || "—"}
                 </div>
@@ -183,6 +227,7 @@ async function LeadsView({ searchParams }: { searchParams: Promise<Raw> }) {
                 <div className="text-xs text-muted-foreground">
                   Рейтинг: {rating(l)} · {sourcesLabel(l.sources) || "—"}
                 </div>
+                <AiDossier l={l} />
               </li>
             ))}
           </ul>

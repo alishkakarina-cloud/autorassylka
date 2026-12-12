@@ -18,6 +18,8 @@ export const leadsQuerySchema = z.object({
   hasWebsite: flag,
   hasInstagram: flag,
   ratingMin: z.coerce.number().min(1).max(5).optional().catch(undefined),
+  /** Минимальная ИИ-оценка 0–10. */
+  aiMin: z.coerce.number().int().min(0).max(10).optional().catch(undefined),
   page: z.coerce.number().int().min(1).max(100000).catch(1).default(1),
 });
 
@@ -31,7 +33,7 @@ export function parseLeadsQuery(raw: Record<string, string | string[] | undefine
     const v = raw[k];
     return Array.isArray(v) ? v[0] : v;
   };
-  for (const k of ["search", "q", "hasPhone", "hasWhatsapp", "hasEmail", "hasWebsite", "hasInstagram", "ratingMin", "page"]) {
+  for (const k of ["search", "q", "hasPhone", "hasWhatsapp", "hasEmail", "hasWebsite", "hasInstagram", "ratingMin", "aiMin", "page"]) {
     obj[k] = get(k);
   }
   return leadsQuerySchema.parse(obj);
@@ -66,6 +68,7 @@ export function applyLeadFilters<T extends Filterable<T>>(query: T, f: LeadsQuer
   if (f.hasWhatsapp === "1") q = q.eq("phone_is_mobile", true);
   else if (f.hasWhatsapp === "0") q = q.or("phone_is_mobile.is.null,phone_is_mobile.eq.false");
   if (f.ratingMin !== undefined) q = q.gte("rating", f.ratingMin);
+  if (f.aiMin !== undefined) q = q.gte("ai_score", f.aiMin);
   return q;
 }
 
@@ -82,8 +85,20 @@ export function sourcesLabel(sources: string[] | null): string {
 
 const HEADERS = [
   "Название", "Категория", "Город", "Адрес", "Телефон", "WhatsApp", "Email", "Сайт",
-  "Instagram", "Подписчики", "Рейтинг", "Отзывы", "Источники", "Добавлен",
+  "Instagram", "Подписчики", "Рейтинг", "Отзывы", "Источники", "Добавлен", "Оценка ИИ", "Чем занимается", "Почему такая оценка", "Первая фраза",
 ];
+
+/** Досье ИИ из jsonb: только строки, всё остальное — пусто. */
+export function aiSummary(v: unknown): { activity: string; size: string; reason: string; pto_signals: string[] } {
+  const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const str = (x: unknown) => (typeof x === "string" ? x : "");
+  return {
+    activity: str(o.activity),
+    size: str(o.size),
+    reason: str(o.reason),
+    pto_signals: Array.isArray(o.pto_signals) ? o.pto_signals.filter((x): x is string => typeof x === "string") : [],
+  };
+}
 
 function cell(value: string | number | null | undefined, isPhone = false): string {
   let s = value === null || value === undefined ? "" : String(value);
@@ -103,6 +118,7 @@ export function toCsv(rows: MyLead[]): string {
       cell(r.phone_is_mobile ? "да" : ""), cell(r.email), cell(r.website), cell(r.instagram),
       cell(r.instagram_followers), cell(r.rating), cell(r.reviews_count), cell(sourcesLabel(r.sources)),
       cell(r.created_at ? r.created_at.slice(0, 10) : ""),
+      cell(r.ai_score), cell(aiSummary(r.ai_summary).activity), cell(aiSummary(r.ai_summary).reason), cell(r.ai_hook),
     ].join(";"),
   );
   return "\uFEFF" + [HEADERS.join(";"), ...lines].join("\r\n");
