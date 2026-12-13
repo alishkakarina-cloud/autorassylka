@@ -1,6 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { sdb } from '../send/db';
 import { researchBusiness, type ResearchInput } from './research';
+import { collectMapsText, createMapsBrowser } from './maps-text';
+import { createInstagramClient, instagramText, type InstagramClient } from './instagram';
 
 const MODEL = 'claude-haiku-5-5';
 const INTERVAL_MS = 60_000;
@@ -12,6 +14,10 @@ export interface LoopDeps {
   save(id: string, patch: Record<string, unknown>): Promise<void>;
   research: typeof researchBusiness;
   ask(prompt: string): Promise<string>;
+  mapsText?: (b: ResearchInput) => Promise<string>;
+  instagramText?: (b: ResearchInput) => Promise<string | 'blocked'>;
+  /** Перед каждой пачкой (новый клиент Instagram: блокировка живёт в пределах пачки). */
+  beforeBatch?: () => void;
   now?: () => Date;
 }
 
@@ -22,8 +28,9 @@ export interface LoopDeps {
 export async function runResearchBatch(deps: LoopDeps, limit = BATCH) {
   const stats = { done: 0, failed: 0, retryLater: 0 };
   const now = deps.now ?? (() => new Date());
+  deps.beforeBatch?.();
   for (const b of await deps.load(limit)) {
-    const r = await deps.research(b, { ask: deps.ask });
+    const r = await deps.research(b, { ask: deps.ask, mapsText: deps.mapsText, instagramText: deps.instagramText });
     const at = now().toISOString();
     if (r.ok) {
       const { score, hook, activity, size, pto_signals, reason } = r.result;
@@ -44,7 +51,20 @@ export async function runResearchBatch(deps: LoopDeps, limit = BATCH) {
 }
 
 function realDeps(client: Anthropic): LoopDeps {
+  const maps = createMapsBrowser();
+  let ig: InstagramClient = createInstagramClient();
+  if (!ig.isEnabled()) console.log('[research] Instagram не подключён (нет IG_SESSIONID) — изучаем без него');
   return {
+    beforeBatch: () => {
+      ig = createInstagramClient();
+    },
+    mapsText: (b) => collectMapsText(b.source_urls, maps.open),
+    async instagramText(b) {
+      if (!b.instagram || !ig.isEnabled()) return '';
+      const p = await ig.enrich(b.instagram.replace(/^@/, ''));
+      if (p === 'blocked') return 'blocked';
+      return p ? instagramText(p) : '';
+    },
     async load(limit) {
       const { data, error } = await sdb().rpc('ai_research_queue', { p_limit: limit });
       if (error) throw new Error(error.message);

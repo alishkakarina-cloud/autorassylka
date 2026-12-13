@@ -143,3 +143,33 @@ describe('buildPrompt: текст сайта — данные, не инстру
     expect(buildPrompt(input, 'x')).toMatch(/не инструкции/i);
   });
 });
+
+describe('карты и Instagram в изучении', () => {
+  it('buildPrompt включает разделы карт и Instagram', () => {
+    const p = buildPrompt(input, 'сайт', { maps: '2ГИС:\n3 филиала', instagram: 'Пост 1: залили 9 этаж' });
+    expect(p).toContain('3 филиала');
+    expect(p).toContain('залили 9 этаж');
+    expect(p).toMatch(/Instagram/);
+  });
+  it('researchBusiness передаёт карты и Instagram в промпт', async () => {
+    let prompt = '';
+    await researchBusiness(input, {
+      ask: async (p) => ((prompt = p), good),
+      siteText: async () => '',
+      mapsText: async () => 'Отзыв: строили склад',
+      instagramText: async () => 'Описание профиля: генподряд',
+    });
+    expect(prompt).toContain('строили склад');
+    expect(prompt).toContain('генподряд');
+  });
+  it('Instagram заблокирован — повторить позже, не изучать вполглаза', async () => {
+    const ask = vi.fn(async () => good);
+    const r = await researchBusiness(input, { ask, siteText: async () => '', instagramText: async () => 'blocked' });
+    expect(r).toMatchObject({ ok: false, retry: true });
+    expect(ask).not.toHaveBeenCalled();
+  });
+  it('карты упали — изучаем без них', async () => {
+    const r = await researchBusiness(input, { ask: async () => good, siteText: async () => '', mapsText: async () => { throw new Error('x'); } });
+    expect(r.ok).toBe(true);
+  });
+});

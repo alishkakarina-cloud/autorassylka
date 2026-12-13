@@ -48,3 +48,15 @@ describe('runResearchBatch', () => {
     expect(await runResearchBatch(deps)).toEqual({ done: 0, failed: 0, retryLater: 0 });
   });
 });
+
+describe('runResearchBatch: карты и Instagram', () => {
+  it('передаёт mapsText/instagramText в изучение и вызывает beforeBatch', async () => {
+    const research = vi.fn(async () => ({ ok: true as const, result: okResult }));
+    const mapsText = async () => 'm';
+    const instagramText = async () => 'i';
+    const beforeBatch = vi.fn();
+    await runResearchBatch({ load: async () => [biz('1')], save: async () => {}, research, ask: async () => '', mapsText, instagramText, beforeBatch });
+    expect(beforeBatch).toHaveBeenCalledOnce();
+    expect(research).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ mapsText, instagramText }));
+  });
+});

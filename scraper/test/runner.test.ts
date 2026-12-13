@@ -344,7 +344,7 @@ describe.skipIf(!hasEnv)('runSearch (live DB, fake sources)', () => {
     const igClient = {
       isEnabled: () => true,
       isBlocked: () => false,
-      enrich: async () => (igCalls++, { followers: 123, email: null, phone: null, externalUrl: null }),
+      enrich: async () => (igCalls++, { followers: 123, email: null, phone: null, externalUrl: null, bio: null, category: null, postsCount: null, lastPostAt: null, captions: [] }),
     };
     const r3 = await runSearch(id3, { sources: { google: g }, enrichWebsite: noWebsite, instagramClient: () => igClient });
     expect(g.calls).toBe(1); // второй и третий поиск — из кэша

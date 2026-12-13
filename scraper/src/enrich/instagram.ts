@@ -3,6 +3,13 @@ export interface InstagramProfile {
   email: string | null;
   phone: string | null;
   externalUrl: string | null;
+  bio: string | null;
+  category: string | null;
+  postsCount: number | null;
+  /** ISO-дата последнего поста — живая ли компания. */
+  lastPostAt: string | null;
+  /** Подписи к последним постам (до 12, пустые пропущены). */
+  captions: string[];
 }
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
@@ -13,6 +20,14 @@ export function parseInstagramProfile(json: unknown): InstagramProfile | null {
   const edge = (user.edge_followed_by as { count?: unknown } | undefined)?.count;
   const followers =
     typeof edge === 'number' ? edge : typeof user.follower_count === 'number' ? user.follower_count : null;
+  type Node = { taken_at_timestamp?: unknown; edge_media_to_caption?: { edges?: { node?: { text?: unknown } }[] } };
+  const media = user.edge_owner_to_timeline_media as { count?: unknown; edges?: { node?: Node }[] } | undefined;
+  const nodes = (Array.isArray(media?.edges) ? media.edges : []).slice(0, 12).map((e) => e?.node ?? {});
+  const times = nodes.map((n) => n.taken_at_timestamp).filter((t): t is number => typeof t === "number");
+  const captions = nodes
+    .map((n) => n.edge_media_to_caption?.edges?.[0]?.node?.text)
+    .filter(isStr)
+    .map((t) => t.replace(/\s+/g, " ").trim().slice(0, 300));
   const rawEmail = isStr(user.public_email) ? user.public_email : isStr(user.business_email) ? user.business_email : null;
   const rawPhone = isStr(user.public_phone_number)
     ? user.public_phone_number
@@ -24,7 +39,25 @@ export function parseInstagramProfile(json: unknown): InstagramProfile | null {
     email: rawEmail ? rawEmail.trim().toLowerCase() : null,
     phone: rawPhone ? rawPhone.trim() : null,
     externalUrl: isStr(user.external_url) ? user.external_url.trim() : null,
+    bio: isStr(user.biography) ? user.biography.trim() : null,
+    category: isStr(user.category_name) ? user.category_name.trim() : null,
+    postsCount: typeof media?.count === "number" ? media.count : null,
+    lastPostAt: times.length ? new Date(Math.max(...times) * 1000).toISOString() : null,
+    captions,
   };
+}
+
+/** Instagram компании одним текстом для ИИ-изучения. */
+export function instagramText(p: InstagramProfile): string {
+  const lines = [
+    p.followers != null ? `Подписчиков: ${p.followers}` : "",
+    p.category ? `Категория: ${p.category}` : "",
+    p.bio ? `Описание профиля: ${p.bio}` : "",
+    p.postsCount != null ? `Всего постов: ${p.postsCount}` : "",
+    p.lastPostAt ? `Последний пост: ${p.lastPostAt.slice(0, 10)}` : "Постов нет",
+    ...p.captions.map((c, i) => `Пост ${i + 1}: ${c}`),
+  ];
+  return lines.filter(Boolean).join("\n").slice(0, 4000);
 }
 
 export interface InstagramClientOptions {
