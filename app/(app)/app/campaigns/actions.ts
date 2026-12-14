@@ -14,7 +14,7 @@ import {
   tallyRecipients,
   type RecipientLead,
 } from "@/lib/campaign";
-import { previewVariants } from "@/lib/template";
+import { previewVariants, validateTemplate } from "@/lib/template";
 import { campaignSchema, recipientsSchema, type CampaignInput, type RecipientsInput } from "@/lib/validation/campaign";
 import { idSchema } from "@/lib/validation/search";
 
@@ -386,4 +386,50 @@ export async function cancelCampaign(id: string): Promise<ActionResult> {
     "Отменить можно только запланированную, идущую или приостановленную рассылку",
     { finished_at: new Date().toISOString() },
   );
+}
+
+export type DraftResult = { ok: true; text: string } | { ok: false; error: string };
+
+/** ИИ пишет текст первого сообщения под предложение клиента (из поиска). */
+export async function draftCampaignText(searchIds: string[]): Promise<DraftResult> {
+  const me = await requireAccess();
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return { ok: false, error: "ИИ-помощник пока не подключён" };
+  const ids = (Array.isArray(searchIds) ? searchIds : []).filter((x) => idSchema.safeParse(x).success).slice(0, 20);
+  const supabase = await createServerClient();
+  let q = supabase.from("searches").select("niche, city, offer").eq("owner_id", me.id).not("offer", "is", null);
+  if (ids.length > 0) q = q.in("id", ids);
+  const { data } = await q.order("created_at", { ascending: false }).limit(1);
+  const s = data?.[0];
+  if (!s?.offer?.trim()) return { ok: false, error: "Укажите предложение в поиске: ИИ пишет текст под него" };
+
+  const prompt = `Ты пишешь первое сообщение в WhatsApp для холодной рассылки на русском.
+Кому: компании из ниши «${s.niche}», город ${s.city}.
+Что предлагает отправитель: «${s.offer}».
+
+Требования:
+- 3–5 коротких предложений, без воды, без эмодзи, без капса, без слов «уникальный», «лучший».
+- Тон живой и уважительный, как пишет человек, не робот.
+- Начни с «{Здравствуйте|Добрый день}, {название}!» или так же.
+- Сразу после приветствия вставь {зацепка} в отдельной строке (это персональная фраза про компанию, её подставит система).
+- В конце один простой вопрос-призыв, например показать пример за 5 минут.
+- Допустимы только переменные {название}, {город}, {зацепка} и варианты слов в виде {вариант 1|вариант 2}. Других фигурных скобок и квадратных скобок не используй.
+Верни только текст сообщения, без пояснений и кавычек.`;
+
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 1500, messages: [{ role: "user", content: prompt }] }),
+      signal: AbortSignal.timeout(45_000),
+    });
+    if (!r.ok) return { ok: false, error: "ИИ сейчас недоступен. Попробуйте ещё раз" };
+    const j = (await r.json()) as { content?: { type: string; text?: string }[] };
+    const text = (j.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("").trim();
+    if (!text || text.length > 1500) return { ok: false, error: "ИИ вернул странный текст. Попробуйте ещё раз" };
+    if (!validateTemplate(text).ok) return { ok: false, error: "ИИ ошибся в оформлении текста. Попробуйте ещё раз" };
+    return { ok: true, text };
+  } catch {
+    return { ok: false, error: "ИИ сейчас недоступен. Попробуйте ещё раз" };
+  }
 }

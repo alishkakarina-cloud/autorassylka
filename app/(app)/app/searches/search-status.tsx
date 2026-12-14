@@ -251,7 +251,7 @@ export function SearchDetail({ initialRow }: { initialRow: SearchRow }) {
           <Link href={`/app/leads?search=${r.id}`}>Разбор компаний</Link>
         </Button>
         <Button asChild>
-          <Link href="/app/campaigns/new">Написать лучшим</Link>
+          <Link href={`/app/campaigns/new?search=${r.id}`}>Написать лучшим</Link>
         </Button>
       </div>
     </div>

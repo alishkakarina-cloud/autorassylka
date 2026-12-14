@@ -16,7 +16,7 @@ import { DELAY_DEFAULTS, TEMPLATE_MAX } from "@/lib/validation/campaign";
 import { COUNTRIES } from "@/lib/validation/search";
 import { describeSchedule, friendlyTemplateError, hasPlaceholders, insertAt, TEMPLATES } from "@/lib/wizard";
 import { cn } from "@/lib/utils";
-import { countRecipients, launchCampaign, saveCampaign } from "./actions";
+import { countRecipients, draftCampaignText, launchCampaign, saveCampaign } from "./actions";
 
 export type SearchOption = {
   id: string;
@@ -26,6 +26,8 @@ export type SearchOption = {
   added_count: number;
   /** Компании этого поиска изучает ИИ. */
   ai_research: boolean;
+  /** Что клиент предлагает компаниям этого поиска (для ИИ-текста). */
+  offer?: string | null;
   /** Сколько из найденных компаний с WhatsApp. */
   wa_count: number;
 };
@@ -88,11 +90,14 @@ export function CampaignWizard({
   numbers,
   tariffCap,
   initial,
+  presetSearchId,
 }: {
   searches: SearchOption[];
   numbers: WaNumber[];
   tariffCap: number;
   initial?: CampaignRow;
+  /** Открыто кнопкой «Написать лучшим»: выбрать этот поиск и порог оценки. */
+  presetSearchId?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -105,12 +110,13 @@ export function CampaignWizard({
   const [now] = useState(() => new Date());
 
   // Шаг 1
-  const [searchIds, setSearchIds] = useState<string[]>(initial?.search_ids ?? (searches[0] ? [searches[0].id] : []));
+  const preset = !initial && presetSearchId ? searches.find((x) => x.id === presetSearchId) : undefined;
+  const [searchIds, setSearchIds] = useState<string[]>(initial?.search_ids ?? (preset ? [preset.id] : searches[0] ? [searches[0].id] : []));
   const [pickAll, setPickAll] = useState(initial ? initial.search_ids.length === 0 : searches.length === 0);
   const [notContacted, setNotContacted] = useState(initial ? f0.notContacted === true : true);
   // Пока клиент сам не трогал галочку — она следует за выбранными поисками (ПТО → включена).
-  const [aiManual, setAiManual] = useState<boolean | null>(initial ? typeof f0.minAiScore === "number" : null);
-  const [aiMin, setAiMin] = useState(typeof f0.minAiScore === "number" ? f0.minAiScore : 6);
+  const [aiManual, setAiManual] = useState<boolean | null>(initial ? typeof f0.minAiScore === "number" : preset ? true : null);
+  const [aiMin, setAiMin] = useState(typeof f0.minAiScore === "number" ? f0.minAiScore : preset?.offer ? 8 : 6);
   const [counts, setCounts] = useState<{ wa: number; stopped: number } | null>(null);
   const [counting, setCounting] = useState(false);
 
@@ -199,6 +205,19 @@ export function CampaignWizard({
   function setTextAndPreview(t: string) {
     setText(t);
     refreshVariants(t);
+  }
+  const [drafting, setDrafting] = useState(false);
+  async function aiDraft() {
+    setDrafting(true);
+    try {
+      const r = await draftCampaignText(effectiveIds);
+      if (r.ok) {
+        setTextAndPreview(r.text);
+        toast.success("ИИ написал текст. Прочитайте и поправьте под себя");
+      } else toast.error(r.error);
+    } finally {
+      setDrafting(false);
+    }
   }
   function insert(piece: string) {
     const a = areaRef.current;
@@ -395,7 +414,7 @@ export function CampaignWizard({
           </div>
           {aiOnly && (
             <p className="text-sm text-muted-foreground">
-              ИИ изучает сайт каждой компании и ставит оценку: насколько у неё много ручной работы ПТО. Неизученные пока компании не попадут в рассылку.
+              ИИ изучает каждую компанию и ставит оценку от 0 до 10: насколько ей подходит ваше предложение. Ещё не оценённые компании в рассылку не попадут.
             </p>
           )}
 
@@ -424,6 +443,17 @@ export function CampaignWizard({
             Текст сообщения
           </h2>
           <div className="space-y-2">
+            {searches.some((x) => x.offer && (effectiveIds.length === 0 || effectiveIds.includes(x.id))) && (
+              <div className="rounded-xl border bg-card p-3 sm:p-4">
+                <p className="text-sm font-medium">Текст под ваше предложение</p>
+                <p className="mb-2 text-sm text-muted-foreground">
+                  ИИ напишет сообщение по тому, что вы предлагаете в поиске. К каждой компании добавится личная фраза.
+                </p>
+                <Button type="button" onClick={aiDraft} disabled={drafting}>
+                  {drafting ? "ИИ пишет…" : text.trim() ? "Написать заново с ИИ" : "Написать текст с ИИ"}
+                </Button>
+              </div>
+            )}
             <p className="text-sm font-medium">Готовые тексты — нажмите, чтобы вставить и поправить:</p>
             <div className="flex flex-wrap gap-1.5 sm:gap-2">
               {TEMPLATES.map((t) => (

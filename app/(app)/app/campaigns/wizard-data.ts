@@ -7,7 +7,7 @@ export async function loadWizardData(ownerId: string): Promise<{ searches: Searc
   const [searches, stats] = await Promise.all([
     supabase
       .from("searches")
-      .select("id, niche, city, status, added_count, ai_research")
+      .select("id, niche, city, status, added_count, ai_research, offer")
       .eq("owner_id", ownerId)
       .order("created_at", { ascending: false })
       .limit(100),
