@@ -76,7 +76,7 @@ function realDeps(client: Anthropic): LoopDeps {
     },
     research: researchBusiness,
     async ask(prompt) {
-      const msg = await client.messages.create({ model: MODEL, max_tokens: 700, messages: [{ role: 'user', content: prompt }] });
+      const msg = await client.messages.create({ model: MODEL, max_tokens: 4000, messages: [{ role: 'user', content: prompt }] });
       return msg.content.map((c) => (c.type === 'text' ? c.text : '')).join('');
     },
   };
