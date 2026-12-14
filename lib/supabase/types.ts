@@ -578,6 +578,11 @@ export type Database = {
       }
       leads: {
         Row: {
+          ai_error: string | null
+          ai_hook: string | null
+          ai_researched_at: string | null
+          ai_score: number | null
+          ai_summary: Json | null
           business_id: string
           created_at: string
           id: string
@@ -588,6 +593,11 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_error?: string | null
+          ai_hook?: string | null
+          ai_researched_at?: string | null
+          ai_score?: number | null
+          ai_summary?: Json | null
           business_id: string
           created_at?: string
           id?: string
@@ -597,6 +607,11 @@ export type Database = {
           status?: string
         }
         Update: {
+          ai_error?: string | null
+          ai_hook?: string | null
+          ai_researched_at?: string | null
+          ai_score?: number | null
+          ai_summary?: Json | null
           business_id?: string
           created_at?: string
           id?: string
@@ -734,6 +749,8 @@ export type Database = {
           max_leads: number
           niche: string
           note: string | null
+          offer: string | null
+          ai_queries: Json | null
           owner_id: string
           sources: string[]
           started_at: string | null
@@ -757,6 +774,8 @@ export type Database = {
           max_leads: number
           niche: string
           note?: string | null
+          offer?: string | null
+          ai_queries?: Json | null
           owner_id: string
           sources: string[]
           started_at?: string | null
@@ -778,6 +797,8 @@ export type Database = {
           id?: string
           max_leads?: number
           niche?: string
+          offer?: string | null
+          ai_queries?: Json | null
           note?: string | null
           owner_id?: string
           sources?: string[]

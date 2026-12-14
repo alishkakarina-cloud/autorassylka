@@ -247,8 +247,11 @@ export function SearchDetail({ initialRow }: { initialRow: SearchRow }) {
         <Button variant="outline" onClick={onRepeat} disabled={pending}>
           Повторить
         </Button>
+        <Button asChild variant="outline">
+          <Link href={`/app/leads?search=${r.id}`}>Разбор компаний</Link>
+        </Button>
         <Button asChild>
-          <Link href={`/app/leads?search=${r.id}`}>Открыть найденных клиентов</Link>
+          <Link href="/app/campaigns/new">Написать лучшим</Link>
         </Button>
       </div>
     </div>

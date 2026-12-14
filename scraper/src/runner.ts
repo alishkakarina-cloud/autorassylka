@@ -2,6 +2,7 @@
 import type { Place, RawPlace, SearchFilters, Source } from './types';
 import { normalizeName, normalizePhone, toPlace } from './normalize';
 import { findPreset, withPreset } from './presets';
+import { planQueries, planToPreset, realAsk } from './enrich/planner';
 import { mergePlacesIndexed } from './merge';
 import { applyFilters } from './filters';
 import { orderCandidates } from './order';
@@ -146,7 +147,17 @@ export async function runSearch(searchId: string, deps: RunDeps = {}): Promise<R
       '2gis': deps.sources?.['2gis'] ?? (searchDgis as SourceFn),
     };
     // Готовая ниша (например, «строительные компании (ПТО)»): несколько запросов + отсев лишнего.
-    const preset = findPreset(search.niche);
+    let preset = findPreset(search.niche);
+    // Умный поиск: клиент указал предложение — ИИ сам подбирает запросы под любую нишу.
+    if (!preset && search.offer && search.offer.trim()) {
+      const ask = realAsk();
+      const plan = ask ? await planQueries(search.niche, search.offer, search.city, ask) : null;
+      if (plan) {
+        preset = planToPreset(search.niche, plan);
+        await db.saveAiQueries(searchId, preset.queries).catch(() => {});
+        console.log(`[search ${searchId}] ИИ-запросы: ${preset.queries.join(' | ')}`);
+      }
+    }
     const sourceFns: Record<Source, SourceFn> = preset
       ? { google: withPreset(baseFns.google, preset), '2gis': withPreset(baseFns['2gis'], preset, preset.queries2gis ?? preset.queries) }
       : baseFns;

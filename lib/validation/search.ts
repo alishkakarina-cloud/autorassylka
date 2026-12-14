@@ -40,6 +40,7 @@ export const filtersSchema = z
 export const searchSchema = z
   .object({
     niche: z.string().trim().min(2, "Ниша — от 2 символов").max(100, "Ниша — не длиннее 100 символов"),
+    offer: z.string().trim().max(600, "Предложение — не длиннее 600 символов").optional(),
     country: z.enum(COUNTRY_CODES, "Выберите страну из списка"),
     city: z.string().trim().min(1, "Укажите город").max(100, "Город — не длиннее 100 символов"),
     sources: z.array(z.enum(["google", "2gis", "instagram"])).min(1, "Выберите источник"),

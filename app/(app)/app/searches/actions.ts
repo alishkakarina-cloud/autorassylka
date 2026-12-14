@@ -22,6 +22,7 @@ async function insertSearch(ownerId: string, input: SearchInput): Promise<Search
     .insert({
       owner_id: ownerId,
       niche: input.niche,
+      offer: input.offer ? input.offer : null,
       country: input.country,
       city: input.city,
       sources: input.sources,

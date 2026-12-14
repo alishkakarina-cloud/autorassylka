@@ -41,18 +41,23 @@ export interface SearchRow {
   max_leads: number;
   status: string;
   cancel_requested: boolean;
+  offer?: string | null;
 }
 
 export async function loadSearch(id: string): Promise<SearchRow | null> {
   const data = check(
     await db()
       .from('searches')
-      .select('id, owner_id, niche, country, city, sources, filters, max_leads, status, cancel_requested')
+      .select('id, owner_id, niche, country, city, sources, filters, max_leads, status, cancel_requested, offer')
       .eq('id', id)
       .maybeSingle(),
     'loadSearch',
   );
   return (data as SearchRow | null) ?? null;
+}
+
+export async function saveAiQueries(id: string, queries: string[]): Promise<void> {
+  check(await db().from('searches').update({ ai_queries: queries }).eq('id', id), 'aiQueries');
 }
 
 /** Пора остановиться: клиент отменил или поиск уже не running (закрыт снаружи как зависший и т.п.). */

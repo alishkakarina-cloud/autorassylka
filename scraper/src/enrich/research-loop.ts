@@ -75,11 +75,23 @@ function realDeps(client: Anthropic): LoopDeps {
       return p ? instagramText(p) : '';
     },
     async load(limit) {
-      const { data, error } = await sdb().rpc('ai_research_queue', { p_limit: limit });
+      // 1) умный поиск: лиды с предложением клиента; 2) обычные ниши ПТО: общие карточки компаний
+      const leads = await sdb().rpc('ai_lead_research_queue', { p_limit: limit });
+      if (leads.error) throw new Error(leads.error.message);
+      const fromLeads = ((leads.data ?? []) as Array<Record<string, unknown>>).map(
+        ({ lead_id, ...b }) => ({ ...b, id: `lead:${lead_id}` }) as unknown as ResearchInput & { id: string },
+      );
+      if (fromLeads.length >= limit) return fromLeads;
+      const { data, error } = await sdb().rpc('ai_research_queue', { p_limit: limit - fromLeads.length });
       if (error) throw new Error(error.message);
-      return (data ?? []) as (ResearchInput & { id: string })[];
+      return [...fromLeads, ...((data ?? []) as (ResearchInput & { id: string })[])];
     },
     async save(id, patch) {
+      if (id.startsWith('lead:')) {
+        const { error } = await sdb().from('leads').update(patch).eq('id', id.slice(5));
+        if (error) throw new Error(error.message);
+        return;
+      }
       const { error } = await sdb().from('businesses').update(patch).eq('id', id);
       if (error) throw new Error(error.message);
     },
