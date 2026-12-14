@@ -23,7 +23,7 @@ export default function Page() {
       <Link href="/app/campaigns" className="text-sm text-muted-foreground hover:underline">
         ← К рассылкам
       </Link>
-      <h1 className="mt-2 text-xl font-semibold sm:text-2xl">Стоп-лист</h1>
+      <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">Стоп-лист</h1>
       <p className="mb-4 sm:mb-6 mt-1 text-sm text-muted-foreground">
         Этим адресам рассылка не отправляется. Сюда попадают и те, кто отписался сам.
       </p>

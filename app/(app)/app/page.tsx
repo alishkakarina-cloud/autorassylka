@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Check } from "lucide-react";
+import { Check, Sparkles, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireAccess } from "@/lib/access";
@@ -42,14 +42,14 @@ function StepCard({ n, step }: { n: number; step: OnboardingStep }) {
   return (
     <li
       className={cn(
-        "flex items-center gap-3 rounded-xl border bg-card p-3 sm:gap-4 sm:p-5",
-        step.done && "bg-muted/40",
+        "card-soft flex items-center gap-3 p-3 sm:gap-4 sm:p-5",
+        step.done && "opacity-75",
       )}
     >
       <div
         className={cn(
           "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold sm:size-10 sm:text-base",
-          step.done ? "bg-emerald-600 text-white" : "border-2 border-primary text-primary",
+          step.done ? "bg-success text-white" : "bg-accent text-accent-foreground ring-1 ring-primary/30",
         )}
         aria-hidden="true"
       >
@@ -108,22 +108,22 @@ async function Dashboard() {
         Сегодня
       </h2>
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <div className="rounded-xl border bg-card p-3 sm:p-4">
-          <p className="text-2xl font-semibold sm:text-3xl">{sent}</p>
+        <div className="card-soft p-3 sm:p-5">
+          <p className="text-2xl font-semibold tabular-nums sm:text-4xl">{sent}</p>
           <p className="text-xs leading-tight text-muted-foreground sm:text-sm">отправлено</p>
         </div>
         <Link
           href="/app/inbox"
-          className="flex min-h-11 flex-col rounded-xl border bg-card p-3 transition-colors hover:bg-muted sm:p-4"
+          className="card-soft flex min-h-11 flex-col p-3 transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-5"
         >
-          <p className="text-2xl font-semibold sm:text-3xl">{unread}</p>
+          <p className="text-2xl font-semibold tabular-nums sm:text-4xl">{unread}</p>
           <p className="text-xs leading-tight text-muted-foreground sm:text-sm">новых ответов</p>
         </Link>
         <Link
           href="/app/campaigns"
-          className="flex min-h-11 flex-col rounded-xl border bg-card p-3 transition-colors hover:bg-muted sm:p-4"
+          className="card-soft flex min-h-11 flex-col p-3 transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-5"
         >
-          <p className="text-2xl font-semibold sm:text-3xl">{active}</p>
+          <p className="text-2xl font-semibold tabular-nums sm:text-4xl">{active}</p>
           <p className="text-xs leading-tight text-muted-foreground sm:text-sm">рассылок идёт</p>
         </Link>
       </div>
@@ -216,7 +216,22 @@ async function TariffCard() {
 export default function ClientHome() {
   return (
     <main className="mx-auto max-w-3xl space-y-5 p-4 sm:space-y-8 sm:p-8">
-      <h1 className="text-xl font-semibold sm:text-2xl">Главная</h1>
+      <div>
+        <h1 className="text-2xl font-semibold sm:text-3xl">Главная</h1>
+        <p className="text-sm text-muted-foreground">Найдите клиентов, поймите, кто подходит, и напишите им в WhatsApp.</p>
+      </div>
+      <Link href="/app/leads" className="ai-glow group flex items-center gap-4 rounded-2xl p-4 transition-all hover:shadow-md sm:p-5">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-sm">
+          <Sparkles className="size-5" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold sm:text-base">ИИ-разбор компаний</span>
+          <span className="block text-xs text-muted-foreground sm:text-sm">
+            ИИ читает карточки, сайты и отзывы, ставит оценку от 0 до 10 и пишет, почему компания вам подходит.
+          </span>
+        </span>
+        <ArrowRight className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+      </Link>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <Dashboard />
       </Suspense>

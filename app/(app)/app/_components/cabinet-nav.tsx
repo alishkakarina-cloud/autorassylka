@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   Home,
   Search,
-  Users,
   MessageCircle,
   Send,
   Inbox,
@@ -14,6 +13,7 @@ import {
   Menu,
   X,
   LogOut,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/app/login/actions";
@@ -21,12 +21,23 @@ import { logout } from "@/app/login/actions";
 const ITEMS = [
   { href: "/app", label: "Главная", icon: Home, exact: true },
   { href: "/app/searches", label: "Найти клиентов", icon: Search },
-  { href: "/app/leads", label: "Мои клиенты", icon: Users },
+  { href: "/app/leads", label: "Разбор компаний", icon: Sparkles },
   { href: "/app/campaigns", label: "Рассылки", icon: Send },
   { href: "/app/inbox", label: "Ответы", icon: Inbox },
   { href: "/app/stats", label: "Статистика", icon: BarChart3 },
   { href: "/app/channels", label: "WhatsApp", icon: MessageCircle },
 ];
+
+function Brand({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className={cn("flex items-center gap-2.5", compact ? "" : "mb-6 px-2 pt-1")}>
+      <span className="flex size-8 items-center justify-center rounded-[10px] bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-sm">
+        <Send className="size-4" aria-hidden="true" />
+      </span>
+      <span className="text-[17px] font-semibold tracking-tight">Авторассылка</span>
+    </div>
+  );
+}
 
 export function CabinetNav({ name, tariff, unread = 0 }: { name: string; tariff: string; unread?: number }) {
   const pathname = usePathname();
@@ -59,10 +70,10 @@ export function CabinetNav({ name, tariff, unread = 0 }: { name: string; tariff:
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
+              "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
               active
-                ? "bg-primary text-primary-foreground"
-                : "text-foreground hover:bg-muted",
+                ? "bg-accent text-accent-foreground shadow-[inset_0_0_0_1px_oklch(0.9_0.05_275)]"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
             <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -71,7 +82,7 @@ export function CabinetNav({ name, tariff, unread = 0 }: { name: string; tariff:
               <span
                 className={cn(
                   "ml-auto min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold leading-none",
-                  active ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground",
+                  "bg-primary text-primary-foreground",
                 )}
               >
                 <span aria-hidden="true">{unread > 99 ? "99+" : unread}</span>
@@ -86,12 +97,12 @@ export function CabinetNav({ name, tariff, unread = 0 }: { name: string; tariff:
 
   const account = (
     <div className="border-t pt-3">
-      <p className="truncate text-sm font-medium">{name}</p>
-      <p className="mb-3 truncate text-xs text-muted-foreground">Тариф: {tariff}</p>
+      <p className="truncate px-3 text-sm font-medium">{name}</p>
+      <p className="mb-2 truncate px-3 text-xs text-muted-foreground">Тариф: {tariff}</p>
       <form action={logout}>
         <button
           type="submit"
-          className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-foreground hover:bg-muted"
+          className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <LogOut className="size-4 shrink-0" aria-hidden="true" />
           Выйти
@@ -103,9 +114,9 @@ export function CabinetNav({ name, tariff, unread = 0 }: { name: string; tariff:
   return (
     <>
       {/* Десктоп */}
-      <aside className="hidden w-60 shrink-0 flex-col justify-between border-r bg-card p-4 md:flex md:sticky md:top-0 md:h-screen">
+      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r bg-card/80 p-4 backdrop-blur md:flex md:sticky md:top-0 md:h-screen">
         <div>
-          <p className="mb-4 px-3 text-lg font-semibold">Авторассылка</p>
+          <Brand />
           {nav}
         </div>
         {account}
@@ -114,7 +125,7 @@ export function CabinetNav({ name, tariff, unread = 0 }: { name: string; tariff:
       {/* Мобильный */}
       <header className="sticky top-0 z-40 border-b bg-card md:hidden">
         <div className="flex h-12 items-center justify-between px-4">
-          <p className="text-base font-semibold">Авторассылка</p>
+          <Brand compact />
           <button
             ref={menuBtn}
             type="button"

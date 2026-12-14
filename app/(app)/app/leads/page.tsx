@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireAccess } from "@/lib/access";
 import { aiSummary, applyLeadFilters, PAGE_SIZE, parseLeadsQuery, sourcesLabel, type LeadsQuery, type MyLead } from "@/lib/leads";
 import { createServerClient } from "@/lib/supabase/server";
@@ -74,39 +74,61 @@ function Insta({ l }: { l: MyLead }) {
   );
 }
 
-const SIZE_LABEL: Record<string, string> = { small: "небольшая", medium: "средняя", large: "крупная" };
+
+function scoreTone(n: number) {
+  return n >= 7
+    ? { ring: "text-success", label: "Подходит" }
+    : n >= 4
+      ? { ring: "text-warning", label: "Возможно" }
+      : { ring: "text-muted-foreground", label: "Не то" };
+}
 
 function AiScore({ l }: { l: MyLead }) {
   if (l.ai_score === null) {
-    return <span className="text-xs text-muted-foreground" title={l.ai_researched_at ? "ИИ не смог изучить компанию" : "ИИ ещё не изучал эту компанию"}>{l.ai_researched_at ? "не удалось" : "—"}</span>;
+    return (
+      <div className="flex w-16 shrink-0 flex-col items-center gap-1 text-center" title={l.ai_researched_at ? "ИИ не смог изучить компанию" : "ИИ ещё изучает эту компанию"}>
+        <span className="flex size-14 items-center justify-center rounded-full border border-dashed text-xs text-muted-foreground">{l.ai_researched_at ? "—" : "…"}</span>
+        <span className="text-[11px] text-muted-foreground">{l.ai_researched_at ? "не удалось" : "изучаем"}</span>
+      </div>
+    );
   }
-  const tone =
-    l.ai_score >= 6
-      ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100"
-      : l.ai_score >= 3
-        ? "bg-muted text-foreground"
-        : "bg-red-100 text-red-900 dark:bg-red-900/40 dark:text-red-100";
+  const t = scoreTone(l.ai_score);
+  const r = 24;
+  const c = 2 * Math.PI * r;
   return (
-    <span className={`inline-flex min-w-9 justify-center rounded-full px-2 py-0.5 text-sm font-semibold ${tone}`} title="Оценка ИИ: насколько много ручной работы ПТО">
-      {l.ai_score}/10
-    </span>
+    <div className="flex w-16 shrink-0 flex-col items-center gap-1 text-center" title="Оценка ИИ: насколько компания подходит под ваше предложение">
+      <div className={`relative flex size-14 items-center justify-center ${t.ring}`}>
+        <svg viewBox="0 0 56 56" className="absolute inset-0 -rotate-90" aria-hidden="true">
+          <circle cx="28" cy="28" r={r} fill="none" stroke="currentColor" strokeOpacity="0.15" strokeWidth="4" />
+          <circle cx="28" cy="28" r={r} fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - l.ai_score / 10)} />
+        </svg>
+        <span className="text-lg font-semibold tabular-nums text-foreground">{l.ai_score}</span>
+      </div>
+      <span className={`text-[11px] font-medium ${t.ring}`}>{t.label}</span>
+    </div>
   );
 }
 
-function AiDossier({ l }: { l: MyLead }) {
+function AiBlock({ l }: { l: MyLead }) {
   if (l.ai_score === null) return null;
   const s = aiSummary(l.ai_summary);
+  if (!s.activity && !s.reason && !l.ai_hook) return null;
   return (
-    <details className="mt-1 text-sm font-normal">
-      <summary className="min-h-6 cursor-pointer text-xs text-muted-foreground underline underline-offset-2">Досье ИИ</summary>
-      <div className="mt-1 grid gap-1 rounded-md bg-muted/60 p-2 text-xs">
-        {s.activity && <p><b>Чем занимаются:</b> {s.activity}</p>}
-        {SIZE_LABEL[s.size] && <p><b>Размер:</b> {SIZE_LABEL[s.size]}</p>}
-        {s.pto_signals.length > 0 && <p><b>Признаки ПТО:</b> {s.pto_signals.join("; ")}</p>}
-        {s.reason && <p><b>Почему:</b> {s.reason}</p>}
-        {l.ai_hook && <p><b>Первая фраза:</b> «{l.ai_hook}»</p>}
-      </div>
-    </details>
+    <div className="ai-glow mt-3 space-y-1.5 rounded-xl p-3 text-sm">
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-accent-foreground">
+        <Sparkles className="size-3.5" aria-hidden="true" /> Разбор ИИ
+      </p>
+      {s.activity && <p>{s.activity}</p>}
+      {s.reason && <p className="text-muted-foreground">{s.reason}</p>}
+      {s.pto_signals.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 pt-0.5">
+          {s.pto_signals.slice(0, 4).map((x) => (
+            <span key={x} className="rounded-full bg-white/80 px-2 py-0.5 text-xs ring-1 ring-border">{x}</span>
+          ))}
+        </div>
+      )}
+      {l.ai_hook && <p className="border-l-2 border-primary/40 pl-2 text-xs italic text-muted-foreground">Первая фраза: «{l.ai_hook}»</p>}
+    </div>
   );
 }
 
@@ -122,6 +144,7 @@ async function LeadsView({ searchParams }: { searchParams: Promise<Raw> }) {
   const base = () =>
     // owner_id обязателен: админу вьюха отдаёт лидов всех клиентов
     applyLeadFilters(supabase.from("my_leads").select("*", { count: "exact" }).eq("owner_id", me.id), query)
+      .order("ai_score", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false })
       .order("lead_id");
   const load = (n: number) => base().range((n - 1) * PAGE_SIZE, n * PAGE_SIZE - 1);
@@ -162,76 +185,31 @@ async function LeadsView({ searchParams }: { searchParams: Promise<Raw> }) {
           action="Найти клиентов"
         />
       ) : (
-        <>
-          <div className="hidden md:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Название</TableHead>
-                  <TableHead>ИИ</TableHead>
-                  <TableHead>Категория</TableHead>
-                  <TableHead>Телефон</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Сайт</TableHead>
-                  <TableHead>Instagram</TableHead>
-                  <TableHead>Рейтинг</TableHead>
-                  <TableHead>Источник</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((l) => (
-                  <TableRow key={l.lead_id}>
-                    <TableCell className="font-medium whitespace-normal">
-                      {l.name}
-                      {l.city && <div className="text-xs font-normal text-muted-foreground">{l.city}</div>}
-                      <AiDossier l={l} />
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <AiScore l={l} />
-                    </TableCell>
-                    <TableCell className="whitespace-normal">{l.category ?? "—"}</TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <Phone l={l} />
-                    </TableCell>
-                    <TableCell className="break-all whitespace-normal">{l.email ?? "—"}</TableCell>
-                    <TableCell className="whitespace-normal">
-                      <Site url={l.website} />
-                    </TableCell>
-                    <TableCell>
-                      <Insta l={l} />
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">{rating(l)}</TableCell>
-                    <TableCell className="whitespace-normal">{sourcesLabel(l.sources) || "—"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-
-          <ul className="grid gap-3 md:hidden">
-            {rows.map((l) => (
-              <li key={l.lead_id} className="grid gap-1 rounded-lg border p-3 text-sm">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-medium">{l.name}</span>
-                  <AiScore l={l} />
+        <ul className="grid gap-3">
+          {rows.map((l) => (
+            <li key={l.lead_id} className="card-soft p-4 sm:p-5">
+              <div className="flex items-start gap-4">
+                <AiScore l={l} />
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-base font-semibold leading-snug">{l.name}</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {[l.category, l.city].filter(Boolean).join(" · ") || "—"}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                    <Phone l={l} />
+                    {l.website && <Site url={l.website} />}
+                    {l.instagram && <Insta l={l} />}
+                    {l.email && <span className="break-all">{l.email}</span>}
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Рейтинг: {rating(l)} · {sourcesLabel(l.sources) || "—"}
+                  </p>
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  {[l.category, l.city].filter(Boolean).join(" · ") || "—"}
-                </div>
-                <div>
-                  <Phone l={l} />
-                </div>
-                {l.email && <div className="break-all">{l.email}</div>}
-                {l.website && <Site url={l.website} />}
-                {l.instagram && <Insta l={l} />}
-                <div className="text-xs text-muted-foreground">
-                  Рейтинг: {rating(l)} · {sourcesLabel(l.sources) || "—"}
-                </div>
-                <AiDossier l={l} />
-              </li>
-            ))}
-          </ul>
-        </>
+              </div>
+              <AiBlock l={l} />
+            </li>
+          ))}
+        </ul>
       )}
 
       {pages > 1 && (
@@ -262,7 +240,10 @@ async function LeadsView({ searchParams }: { searchParams: Promise<Raw> }) {
 export default function Page({ searchParams }: { searchParams: Promise<Raw> }) {
   return (
     <main className="mx-auto max-w-6xl p-4 sm:p-8">
-      <h1 className="mb-4 sm:mb-6 text-xl font-semibold sm:text-2xl">Мои клиенты</h1>
+      <div className="mb-5 sm:mb-6">
+        <h1 className="text-2xl font-semibold sm:text-3xl">Разбор компаний</h1>
+        <p className="text-sm text-muted-foreground">ИИ изучил каждую компанию и поставил оценку: чем выше, тем лучше она подходит вам.</p>
+      </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Загрузка…</p>}>
         <LeadsView searchParams={searchParams} />
       </Suspense>
