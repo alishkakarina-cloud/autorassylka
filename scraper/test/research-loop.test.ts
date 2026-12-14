@@ -35,13 +35,17 @@ describe('runResearchBatch', () => {
     expect(await runResearchBatch(deps)).toEqual({ done: 0, failed: 1, retryLater: 0 });
     expect(save).toHaveBeenCalledWith('0', { ai_researched_at: '2026-12-12T10:00:00.000Z', ai_error: 'ИИ вернул не JSON' });
   });
-  it('временная ошибка — не сохраняет и останавливает пачку', async () => {
+  it('временная ошибка — компанию не сохраняет, следующие группы не берёт', async () => {
     const { deps, save } = setup([
       { ok: false, error: '429', retry: true },
       { ok: true, result: okResult },
+      { ok: true, result: okResult },
+      { ok: true, result: okResult },
     ]);
-    expect(await runResearchBatch(deps)).toEqual({ done: 0, failed: 0, retryLater: 1 });
-    expect(save).not.toHaveBeenCalled();
+    // группа из 3 обрабатывается вместе: успешные из неё сохраняются, 4-я компания не трогается
+    expect(await runResearchBatch(deps)).toEqual({ done: 2, failed: 0, retryLater: 1 });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).not.toHaveBeenCalledWith('0', expect.anything());
   });
   it('пустая очередь', async () => {
     const { deps } = setup([]);

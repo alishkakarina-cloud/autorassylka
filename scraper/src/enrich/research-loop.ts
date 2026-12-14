@@ -7,7 +7,8 @@ import { createInstagramClient, instagramText, type InstagramClient } from './in
 const MODEL = 'claude-haiku-5-5';
 const INTERVAL_MS = 60_000;
 const BACKOFF_MS = 10 * 60_000;
-const BATCH = 5;
+const BATCH = 15;
+const PARALLEL = 3;
 
 export interface LoopDeps {
   load(limit: number): Promise<(ResearchInput & { id: string })[]>;
@@ -29,23 +30,31 @@ export async function runResearchBatch(deps: LoopDeps, limit = BATCH) {
   const stats = { done: 0, failed: 0, retryLater: 0 };
   const now = deps.now ?? (() => new Date());
   deps.beforeBatch?.();
-  for (const b of await deps.load(limit)) {
-    const r = await deps.research(b, { ask: deps.ask, mapsText: deps.mapsText, instagramText: deps.instagramText });
-    const at = now().toISOString();
-    if (r.ok) {
-      const { score, hook, activity, size, pto_signals, reason } = r.result;
-      await deps.save(b.id, {
-        ai_researched_at: at, ai_score: score, ai_hook: hook, ai_error: null,
-        ai_summary: { activity, size, pto_signals, reason },
-      });
-      stats.done++;
-    } else if (r.retry) {
-      stats.retryLater++;
-      break;
-    } else {
-      await deps.save(b.id, { ai_researched_at: at, ai_error: r.error });
-      stats.failed++;
+  const items = await deps.load(limit);
+  for (let i = 0; i < items.length; i += PARALLEL) {
+    const chunk = items.slice(i, i + PARALLEL);
+    const results = await Promise.all(
+      chunk.map(async (b) => ({ b, r: await deps.research(b, { ask: deps.ask, mapsText: deps.mapsText, instagramText: deps.instagramText }) })),
+    );
+    let stop = false;
+    for (const { b, r } of results) {
+      const at = now().toISOString();
+      if (r.ok) {
+        const { score, hook, activity, size, pto_signals, reason } = r.result;
+        await deps.save(b.id, {
+          ai_researched_at: at, ai_score: score, ai_hook: hook, ai_error: null,
+          ai_summary: { activity, size, pto_signals, reason },
+        });
+        stats.done++;
+      } else if (r.retry) {
+        stats.retryLater++;
+        stop = true;
+      } else {
+        await deps.save(b.id, { ai_researched_at: at, ai_error: r.error });
+        stats.failed++;
+      }
     }
+    if (stop) break;
   }
   return stats;
 }
