@@ -180,7 +180,7 @@ async function TariffCard() {
   ];
   return (
     <>
-      <details className="rounded-xl border bg-card sm:hidden">
+      <details className="card-soft sm:hidden">
         <summary className="flex min-h-11 cursor-pointer items-center justify-between px-3 text-sm font-medium">
           <span>Ваш тариф: {p.tariff_name}</span>
           <span className="text-xs text-muted-foreground">подробнее</span>

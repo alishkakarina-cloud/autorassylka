@@ -62,7 +62,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               <p className="text-sm text-muted-foreground">Номеров нет.</p>
             ) : (
               (wa ?? []).map((w) => (
-                <div key={w.id} className="rounded-lg border p-3">
+                <div key={w.id} className="card-soft p-3">
                   <div className="mb-2 text-sm">
                     {w.phone ? `+${w.phone}` : "без номера"} · {waStatusLabel(w.status)}
                   </div>

@@ -98,7 +98,7 @@ export function SearchesList({ ownerId, initialRows }: { ownerId: string; initia
         <li key={r.id}>
           <Link
             href={`/app/searches/${r.id}`}
-            className="block rounded-lg border p-3 transition-colors sm:p-4 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="block card-soft p-3 transition-colors sm:p-4 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium">

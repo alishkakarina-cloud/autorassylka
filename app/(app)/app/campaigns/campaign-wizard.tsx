@@ -513,7 +513,7 @@ export function CampaignWizard({
           <h2 id="s3" className="hidden text-xl font-semibold sm:block">
             Проверка
           </h2>
-          <dl className="divide-y rounded-xl border bg-card text-base">
+          <dl className="divide-y card-soft text-base">
             <div className="flex flex-col gap-0.5 p-3 sm:flex-row sm:p-4 sm:justify-between sm:gap-4">
               <dt className="text-muted-foreground">Получателей</dt>
               <dd className="font-semibold">{recipients}</dd>

@@ -149,7 +149,7 @@ export function WaConnect({
       )}
 
       {view.kind === "none" && !hasConnected && (
-        <section className="flex flex-col items-center gap-4 rounded-xl border bg-card p-4 text-center sm:p-8">
+        <section className="flex flex-col items-center gap-4 card-soft p-4 text-center sm:p-8">
           <h2 className="text-xl font-semibold sm:text-2xl">Подключите WhatsApp за 1 минуту</h2>
           <p className="text-base text-muted-foreground">
             Рассылка пойдёт с вашего номера. Нужен только телефон с WhatsApp.
@@ -176,7 +176,7 @@ export function WaConnect({
       )}
 
       {connecting && view.row && (
-        <section className="rounded-xl border bg-card p-4 sm:p-6" aria-live="polite">
+        <section className="card-soft p-4 sm:p-6" aria-live="polite">
           {hasConnected && <h2 className="mb-4 text-lg font-semibold">Подключаем ещё один номер</h2>}
           <div className="grid gap-6 md:grid-cols-[auto_1fr] md:items-center">
             <div className="mx-auto flex w-full max-w-[280px] flex-col items-center gap-3">
@@ -222,7 +222,7 @@ function QrArea({
   }
   if (kind === "pending") {
     return (
-      <div className="flex size-[280px] flex-col items-center justify-center gap-4 rounded-lg border p-4 text-center">
+      <div className="flex size-[280px] flex-col items-center justify-center gap-4 card-soft p-4 text-center">
         <Loader2 className="size-10 animate-spin text-muted-foreground" aria-hidden="true" />
         <p className="text-base text-muted-foreground">Готовим QR-код, это займёт до минуты…</p>
       </div>

@@ -115,7 +115,7 @@ export function CampaignStatus({
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {COUNTERS.map(([k, label]) => (
-          <div key={k} className="rounded-lg border p-3">
+          <div key={k} className="card-soft p-3">
             <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="text-xl font-semibold">{counts[k]}</dd>
           </div>
@@ -132,7 +132,7 @@ export function CampaignStatus({
               ["Отписки", extra.unsubscribed],
             ] as const
           ).map(([label, v]) => (
-            <div key={label} className="rounded-lg border p-3">
+            <div key={label} className="card-soft p-3">
               <dt className="text-xs text-muted-foreground">{label}</dt>
               <dd className="text-xl font-semibold">{v}</dd>
             </div>

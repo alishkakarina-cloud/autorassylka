@@ -17,7 +17,7 @@ const selectClass =
 /** Обычная GET-форма: работает без JavaScript, при отправке сбрасывает страницу на первую. */
 export function LeadsFilters({ query }: { query: LeadsQuery }) {
   return (
-    <form method="get" className="mb-4 grid gap-3 rounded-lg border p-3 sm:grid-cols-3 lg:grid-cols-4">
+    <form method="get" className="mb-4 grid gap-3 card-soft p-3 sm:grid-cols-3 lg:grid-cols-4">
       {query.search && <input type="hidden" name="search" value={query.search} />}
       <label className="grid gap-1 text-sm sm:col-span-3 lg:col-span-1">
         <span className="text-muted-foreground">Название</span>
